@@ -1,0 +1,3 @@
+{
+  "rewrites": [{ "source": "/llm/v1/chat/completions", "destination": "/api/llm" }]
+}
