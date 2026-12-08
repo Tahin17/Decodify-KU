@@ -9,6 +9,8 @@ export interface LeaderboardRecord {
   timeMs: number;
   medal: MedalRank;
   mutator?: GlitchMutator;
+  /** True when the run was played with Assist Mode on. */
+  assist?: boolean;
   createdAt: string;
 }
 
@@ -24,9 +26,30 @@ interface ApiResponse {
   setHeader(name: string, value: string): void;
 }
 
+/** Legacy list of every run (read only, kept so earlier scores still show). */
 const SCORES_KEY = 'decodify:scores';
+/** Hash of `player|levelId` -> best run JSON: one row per player per stage. */
+const BEST_KEY = 'decodify:best';
 const NAMES_KEY = 'decodify:names';
+/** Hash of lowercase name -> owner token, so only the claiming device can release or post as a name. */
+const TOKENS_KEY = 'decodify:name_tokens';
 const MAX_SCORES = 100;
+
+// Plausibility limits for a submitted run. The game computes scores client-side, so the
+// server cannot prove a run happened; it can only refuse values no real run produces.
+const MAX_SCORE = 50_000;
+const MIN_TIME_MS = 3_000;
+const MAX_TIME_MS = 60 * 60 * 1000;
+const LEVEL_ID_RE = /^(?:1-[1-5]|ai-glitch-\d{1,6})$/;
+const ENTRY_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const TOKEN_RE = /^[A-Za-z0-9-]{16,64}$/;
+const MUTATORS: readonly GlitchMutator[] = [
+  'none',
+  'low_gravity',
+  'coin_rush',
+  'turbo_sentinels',
+  'speed_bounty',
+];
 
 function sanitizeName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
@@ -37,6 +60,45 @@ function sanitizeName(raw: unknown): string {
     .slice(0, 12);
 }
 
+function sanitizeLevelName(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const clean = raw.replace(/[^\p{L}\p{N} :'!?.,_-]/gu, '').trim().slice(0, 40);
+  return clean || fallback;
+}
+
+function sanitizeToken(raw: unknown): string | undefined {
+  return typeof raw === 'string' && TOKEN_RE.test(raw) ? raw : undefined;
+}
+
+/** Validates and clamps one untrusted entry; returns null when it cannot be a real run. */
+export function normalizeEntry(raw: unknown): LeaderboardRecord | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const e = raw as Partial<LeaderboardRecord>;
+  if (typeof e.id !== 'string' || !ENTRY_ID_RE.test(e.id)) return null;
+  if (typeof e.levelId !== 'string' || !LEVEL_ID_RE.test(e.levelId)) return null;
+  if (typeof e.score !== 'number' || !Number.isFinite(e.score)) return null;
+  if (e.score < 0 || e.score > MAX_SCORE) return null;
+  const timeMs = Number(e.timeMs);
+  if (!Number.isFinite(timeMs) || timeMs < MIN_TIME_MS || timeMs > MAX_TIME_MS) return null;
+
+  return {
+    id: e.id,
+    player: sanitizeName(e.player) || 'DECODER',
+    levelId: e.levelId,
+    levelName: sanitizeLevelName(e.levelName, e.levelId),
+    score: Math.round(e.score),
+    timeMs: Math.round(timeMs),
+    medal: e.medal === 'S' || e.medal === 'A' || e.medal === 'B' ? e.medal : 'B',
+    mutator: e.mutator && MUTATORS.includes(e.mutator) ? e.mutator : 'none',
+    assist: e.assist === true,
+    createdAt: new Date(
+      typeof e.createdAt === 'string' && !Number.isNaN(Date.parse(e.createdAt))
+        ? e.createdAt
+        : Date.now(),
+    ).toISOString(),
+  };
+}
+
 function sortRecords(entries: LeaderboardRecord[]): LeaderboardRecord[] {
   return [...entries].sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
@@ -44,40 +106,46 @@ function sortRecords(entries: LeaderboardRecord[]): LeaderboardRecord[] {
   });
 }
 
+function isBetter(a: LeaderboardRecord, b: LeaderboardRecord): boolean {
+  return a.score > b.score || (a.score === b.score && a.timeMs < b.timeMs);
+}
+
+export function bestKey(entry: LeaderboardRecord): string {
+  return `${entry.player.toLowerCase()}|${entry.levelId}`;
+}
+
+function parseOne(item: unknown): LeaderboardRecord | null {
+  try {
+    return normalizeEntry(typeof item === 'string' ? JSON.parse(item) : item);
+  } catch {
+    return null;
+  }
+}
+
+/** Parses raw rows and keeps each player's best run per stage. */
 function parseScores(rawList: unknown): LeaderboardRecord[] {
   if (!Array.isArray(rawList)) return [];
-  const out: LeaderboardRecord[] = [];
+  const best = new Map<string, LeaderboardRecord>();
   for (const item of rawList) {
-    try {
-      const parsed = (typeof item === 'string' ? JSON.parse(item) : item) as Partial<LeaderboardRecord>;
-      if (
-        parsed &&
-        typeof parsed.id === 'string' &&
-        typeof parsed.player === 'string' &&
-        typeof parsed.levelId === 'string' &&
-        typeof parsed.score === 'number' &&
-        Number.isFinite(parsed.score)
-      ) {
-        out.push({
-          id: parsed.id,
-          player: sanitizeName(parsed.player) || 'DECODER',
-          levelId: parsed.levelId,
-          levelName: typeof parsed.levelName === 'string' ? parsed.levelName : parsed.levelId,
-          score: Math.max(0, Math.round(parsed.score)),
-          timeMs: Math.max(0, Math.round(Number(parsed.timeMs ?? 0))),
-          medal:
-            parsed.medal === 'S' || parsed.medal === 'A' || parsed.medal === 'B'
-              ? parsed.medal
-              : 'B',
-          mutator: parsed.mutator ?? 'none',
-          createdAt: typeof parsed.createdAt === 'string' ? parsed.createdAt : new Date().toISOString(),
-        });
-      }
-    } catch {
-      // Skip malformed entry
-    }
+    const entry = parseOne(item);
+    if (!entry) continue;
+    const current = best.get(bestKey(entry));
+    if (!current || isBetter(entry, current)) best.set(bestKey(entry), entry);
   }
-  return sortRecords(out);
+  return sortRecords([...best.values()]);
+}
+
+/** HVALS on the best-runs hash plus the legacy list, merged per player and stage. */
+async function readBoard(kv: (c: Array<string | number>) => Promise<unknown>): Promise<LeaderboardRecord[]> {
+  const [bestRows, legacyRows] = await Promise.all([
+    kv(['HVALS', BEST_KEY]),
+    kv(['LRANGE', SCORES_KEY, 0, MAX_SCORES - 1]),
+  ]);
+  const rows = [
+    ...(Array.isArray(bestRows) ? bestRows : []),
+    ...(Array.isArray(legacyRows) ? legacyRows : []),
+  ];
+  return parseScores(rows);
 }
 
 async function kvCommand(
@@ -124,16 +192,19 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
     return;
   }
 
+  const kv = (command: Array<string | number>) => kvCommand(kvUrl, kvToken, command);
+  const ownerOf = async (lower: string): Promise<string | null> => {
+    const owner = await kv(['HGET', TOKENS_KEY, lower]);
+    return typeof owner === 'string' ? owner : null;
+  };
+
   try {
     if (req.method === 'GET') {
       const stageParam = req.query?.stage;
       const filter = Array.isArray(stageParam) ? stageParam[0] : stageParam;
-      const [rawScores, rawNames] = await Promise.all([
-        kvCommand(kvUrl, kvToken, ['LRANGE', SCORES_KEY, 0, MAX_SCORES - 1]),
-        kvCommand(kvUrl, kvToken, ['SMEMBERS', NAMES_KEY]),
-      ]);
+      const [board, rawNames] = await Promise.all([readBoard(kv), kv(['SMEMBERS', NAMES_KEY])]);
 
-      let entries = parseScores(rawScores);
+      let entries = board;
       if (filter && filter !== 'ALL') {
         entries =
           filter === 'GLITCH'
@@ -151,6 +222,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
         typeof req.body === 'string' ? JSON.parse(req.body) : (req.body ?? {})
       ) as Record<string, unknown>;
       const action = body.action;
+      const token = sanitizeToken(body.token);
 
       if (action === 'claim_name') {
         const clean = sanitizeName(body.name);
@@ -159,64 +231,57 @@ export default async function handler(req: ApiRequest, res: ApiResponse): Promis
           return;
         }
         const lower = clean.toLowerCase();
-        const prevClean = sanitizeName(body.previousName);
-        const prevLower = prevClean.toLowerCase();
 
-        const exists = await kvCommand(kvUrl, kvToken, ['SISMEMBER', NAMES_KEY, lower]);
-        if (Number(exists) === 1 && lower !== prevLower) {
-          res.status(409).json({ ok: false, error: 'Name already taken' });
-          return;
+        // SADD is atomic: 1 means this request took the name, 0 means it already existed.
+        // Two players racing for the same name can never both get 1.
+        const added = Number(await kv(['SADD', NAMES_KEY, lower]));
+        if (added !== 1) {
+          const owner = await ownerOf(lower);
+          if (!token || owner !== token) {
+            res.status(409).json({ ok: false, error: 'Name already taken' });
+            return;
+          }
         }
 
-        if (prevLower && prevLower !== lower) {
-          await kvCommand(kvUrl, kvToken, ['SREM', NAMES_KEY, prevLower]);
+        const ownerToken = token ?? crypto.randomUUID();
+        await kv(['HSET', TOKENS_KEY, lower, ownerToken]);
+
+        // Only the device that owns the previous name may release it.
+        const prevLower = sanitizeName(body.previousName).toLowerCase();
+        if (prevLower && prevLower !== lower && token && (await ownerOf(prevLower)) === token) {
+          await kv(['SREM', NAMES_KEY, prevLower]);
+          await kv(['HDEL', TOKENS_KEY, prevLower]);
         }
-        await kvCommand(kvUrl, kvToken, ['SADD', NAMES_KEY, lower]);
-        res.status(200).json({ ok: true, name: clean });
+
+        res.status(200).json({ ok: true, name: clean, token: ownerToken });
         return;
       }
 
       if (action === 'submit_score') {
-        const candidate = body.entry as Partial<LeaderboardRecord> | undefined;
-        const cleanPlayer = sanitizeName(candidate?.player) || 'DECODER';
-        if (
-          !candidate ||
-          typeof candidate.id !== 'string' ||
-          typeof candidate.levelId !== 'string' ||
-          typeof candidate.score !== 'number' ||
-          !Number.isFinite(candidate.score)
-        ) {
+        const entry = normalizeEntry(body.entry);
+        if (!entry) {
           res.status(400).json({ ok: false, error: 'Invalid leaderboard entry' });
           return;
         }
 
-        const entry: LeaderboardRecord = {
-          id: candidate.id,
-          player: cleanPlayer,
-          levelId: candidate.levelId,
-          levelName:
-            typeof candidate.levelName === 'string' ? candidate.levelName : candidate.levelId,
-          score: Math.max(0, Math.round(candidate.score)),
-          timeMs: Math.max(0, Math.round(Number(candidate.timeMs ?? 0))),
-          medal:
-            candidate.medal === 'S' || candidate.medal === 'A' || candidate.medal === 'B'
-              ? candidate.medal
-              : 'B',
-          mutator: candidate.mutator ?? 'none',
-          createdAt:
-            typeof candidate.createdAt === 'string'
-              ? candidate.createdAt
-              : new Date().toISOString(),
-        };
+        // A claimed name can only be posted under by its owner.
+        const lower = entry.player.toLowerCase();
+        const owner = await ownerOf(lower);
+        if (owner && owner !== token) {
+          res.status(403).json({ ok: false, error: 'Name belongs to another player' });
+          return;
+        }
 
-        // Sequential so LTRIM always runs after LPUSH lands.
-        await kvCommand(kvUrl, kvToken, ['SADD', NAMES_KEY, cleanPlayer.toLowerCase()]);
-        await kvCommand(kvUrl, kvToken, ['LPUSH', SCORES_KEY, JSON.stringify(entry)]);
-        await kvCommand(kvUrl, kvToken, ['LTRIM', SCORES_KEY, 0, MAX_SCORES - 1]);
+        await kv(['SADD', NAMES_KEY, lower]);
 
-        const rawScores = await kvCommand(kvUrl, kvToken, ['LRANGE', SCORES_KEY, 0, MAX_SCORES - 1]);
-        const entries = parseScores(rawScores).slice(0, 50);
-        res.status(200).json({ ok: true, entry, entries });
+        // One row per player per stage: only a new record replaces the stored run.
+        const key = bestKey(entry);
+        const previous = parseOne(await kv(['HGET', BEST_KEY, key]));
+        const improved = !previous || isBetter(entry, previous);
+        if (improved) await kv(['HSET', BEST_KEY, key, JSON.stringify(entry)]);
+
+        const entries = (await readBoard(kv)).slice(0, 50);
+        res.status(200).json({ ok: true, improved, entry, entries });
         return;
       }
 

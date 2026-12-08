@@ -1,3 +1,4 @@
+import { assist } from '@/systems/AssistMode';
 import Phaser from 'phaser';
 import { fetchAdaptiveHint, fetchKernelDialogue, getFallbackKernelLines, type RunTelemetry } from '@/ai/kernelAi';
 import { DEPTH, GAME, SCENES } from '@/config/game';
@@ -919,6 +920,7 @@ export class GameScene extends Phaser.Scene {
       timeMs: elapsedMs,
       medal,
       mutator,
+      assist: assist.isEnabled,
     });
 
     bus.emit('level:complete', {

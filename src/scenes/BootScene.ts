@@ -147,6 +147,16 @@ export class TitleScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     // --- Hero Framing ---
+    // Team credit sits above the protected 'DECODIFY' title (rule R1 keeps that word unchanged).
+    this.add
+      .text(centerX, 42 + offsetY, 'TEAM TESSARACT  -', {
+        fontFamily: GAME.MONO,
+        fontSize: '18px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5);
+
     this.add
       .text(centerX, 92 + offsetY, 'DECODIFY', {
         fontFamily: GAME.FONT,

@@ -10,6 +10,8 @@ export interface LeaderboardEntry {
   timeMs: number;
   medal: MedalRank;
   mutator?: GlitchMutator;
+  /** True when the run was played with Assist Mode on (shown as [ASSIST]). */
+  assist?: boolean;
   createdAt: string;
 }
 
@@ -28,6 +30,8 @@ export interface RemoteSyncResult {
 const LEADERBOARD_KEY = 'decodify.leaderboard.v1';
 const TAG_KEY = 'decodify.player_tag.v1';
 const HAS_TAG_KEY = 'decodify.has_tag.v1';
+/** Per-device secret proving ownership of the claimed name on the global board. */
+const OWNER_TOKEN_KEY = 'decodify.name_token.v1';
 const NAMES_KEY = 'decodify.names.v1';
 const MAX_ENTRIES = 50;
 const API_TIMEOUT_MS = 2500;
@@ -56,12 +60,20 @@ function sortEntries(entries: LeaderboardEntry[]): LeaderboardEntry[] {
   });
 }
 
+/** True when `a` is a better run than `b` (higher score, then faster time). */
+function isBetter(a: LeaderboardEntry, b: LeaderboardEntry): boolean {
+  return a.score > b.score || (a.score === b.score && a.timeMs < b.timeMs);
+}
+
+/** Keeps one row per player per stage: that player's best run on it. */
 function dedupeAndSort(entries: LeaderboardEntry[]): LeaderboardEntry[] {
-  const byId = new Map<string, LeaderboardEntry>();
+  const best = new Map<string, LeaderboardEntry>();
   for (const e of entries) {
-    byId.set(e.id, e);
+    const key = `${e.player.toLowerCase()}|${e.levelId}`;
+    const current = best.get(key);
+    if (!current || isBetter(e, current)) best.set(key, e);
   }
-  return sortEntries([...byId.values()]).slice(0, MAX_ENTRIES);
+  return sortEntries([...best.values()]).slice(0, MAX_ENTRIES);
 }
 
 async function fetchWithTimeout(
@@ -100,6 +112,7 @@ export class LeaderboardManager {
   private tag = 'DECODER';
   private tagSet = false;
   private lastSource: 'live' | 'offline' = 'offline';
+  private ownerToken: string | undefined;
 
   constructor(private storage: StorageLike | null = detectStorage()) {
     this.load();
@@ -115,6 +128,7 @@ export class LeaderboardManager {
         if (clean.length >= 2) this.tag = clean;
       }
       this.tagSet = savedHasTag === '1';
+      this.ownerToken = this.storage.getItem(OWNER_TOKEN_KEY) ?? undefined;
 
       const rawNames = this.storage.getItem(NAMES_KEY);
       if (rawNames) {
@@ -163,6 +177,16 @@ export class LeaderboardManager {
     try {
       this.storage.setItem(TAG_KEY, this.tag);
       this.storage.setItem(HAS_TAG_KEY, this.tagSet ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  private saveOwnerToken(token: string): void {
+    this.ownerToken = token;
+    if (!this.storage) return;
+    try {
+      this.storage.setItem(OWNER_TOKEN_KEY, token);
     } catch {
       // ignore storage errors
     }
@@ -250,6 +274,7 @@ export class LeaderboardManager {
         action: 'claim_name',
         name: clean,
         previousName,
+        token: this.ownerToken,
       }),
     });
 
@@ -271,9 +296,11 @@ export class LeaderboardManager {
             ok?: boolean;
             error?: string;
             name?: string;
+            token?: string;
           };
           if (payload.ok && payload.name && !payload.offline) {
             this.lastSource = 'live';
+            if (typeof payload.token === 'string') this.saveOwnerToken(payload.token);
             if (previousName) this.claimedNames.delete(previousName.toLowerCase());
             this.tag = payload.name;
             this.tagSet = true;
@@ -366,6 +393,7 @@ export class LeaderboardManager {
     medal: MedalRank;
     mutator?: GlitchMutator;
     player?: string;
+    assist?: boolean;
   }): { entry: LeaderboardEntry; rank: number } {
     const activePlayer = sanitizePlayerTag(input.player ?? this.tag) || 'DECODER';
     const entry: LeaderboardEntry = {
@@ -377,6 +405,7 @@ export class LeaderboardManager {
       timeMs: Math.max(0, Math.round(input.timeMs)),
       medal: input.medal,
       mutator: input.mutator ?? 'none',
+      assist: input.assist === true,
       createdAt: new Date().toISOString(),
     };
 
@@ -387,7 +416,12 @@ export class LeaderboardManager {
     void this.submitScoreRemote(entry);
 
     const all = this.getEntries('ALL');
-    const rank = Math.max(1, all.findIndex((item) => item.id === entry.id) + 1);
+    // If this run did not beat the player's record, rank the record it is grouped under.
+    const rowIndex = all.findIndex(
+      (item) =>
+        item.player.toLowerCase() === entry.player.toLowerCase() && item.levelId === entry.levelId,
+    );
+    const rank = Math.max(1, rowIndex + 1);
     return { entry, rank };
   }
 
@@ -395,7 +429,7 @@ export class LeaderboardManager {
     const res = await fetchWithTimeout('/api/leaderboard', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'submit_score', entry }),
+      body: JSON.stringify({ action: 'submit_score', entry, token: this.ownerToken }),
     });
     if (!res || !res.ok) return;
     try {

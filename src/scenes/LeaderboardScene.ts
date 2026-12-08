@@ -237,7 +237,8 @@ export class LeaderboardScene extends Phaser.Scene {
       const scoreStr = String(entry.score).padStart(6).padEnd(9);
       const timeStr = formatTimeMs(entry.timeMs).padEnd(9);
       const mutLabel =
-        entry.mutator && entry.mutator !== 'none' ? MUTATOR_LABELS[entry.mutator] : 'STANDARD';
+        (entry.mutator && entry.mutator !== 'none' ? MUTATOR_LABELS[entry.mutator] : 'STANDARD') +
+        (entry.assist ? ' [ASSIST]' : '');
 
       const color =
         idx === 0
