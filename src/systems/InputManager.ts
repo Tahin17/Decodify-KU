@@ -18,6 +18,7 @@ class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
   private pulseQueued = false;
+  private captureEvents = false;
   private touch = { left: false, right: false, jump: false };
 
   constructor() {
@@ -27,9 +28,14 @@ class InputManager {
     window.addEventListener('blur', this.onBlur);
   }
 
+  /** Only suppress browser default during active gameplay so menu scenes receive Arrow/WASD/Space keys. */
+  setCapture(enabled: boolean): void {
+    this.captureEvents = enabled;
+  }
+
   private onKeyDown = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
+      if (this.captureEvents) event.preventDefault();
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
@@ -39,7 +45,7 @@ class InputManager {
 
   private onKeyUp = (event: KeyboardEvent): void => {
     if (CAPTURED.has(event.code)) {
-      event.preventDefault();
+      if (this.captureEvents) event.preventDefault();
       this.held.delete(event.code);
     }
   };

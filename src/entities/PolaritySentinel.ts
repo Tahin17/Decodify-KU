@@ -3,6 +3,7 @@ import { DEPTH, GAME } from '@/config/game';
 import { TEX } from '@/core/textures';
 import { assist } from '@/systems/AssistMode';
 import { isSentinelSafeInLayer, type RectBounds } from '@/systems/DecoderSystem';
+import { gameState } from '@/systems/GameState';
 import type { GameScene } from '@/scenes/GameScene';
 import type { RealityLayer } from '@/types';
 
@@ -72,7 +73,8 @@ export class PolaritySentinel extends Phaser.Physics.Arcade.Image {
     const distance = Math.hypot(dx, dy);
     if (distance < 1) return;
 
-    const speed = Math.max(15, (options.speed ?? 75) * assist.hazardSpeedScale);
+    const mutatorScale = gameState.activeMutator === 'turbo_sentinels' ? 1.35 : 1;
+    const speed = Math.max(15, (options.speed ?? 75) * assist.hazardSpeedScale * mutatorScale);
     const duration = (distance / speed) * 1000;
 
     scene.tweens.add({

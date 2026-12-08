@@ -1,4 +1,5 @@
 import { registerEntity } from '@/core/Registry';
+import { CipherQBlock } from '@/entities/CipherQBlock';
 import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
 import { LaserGate } from '@/entities/LaserGate';
@@ -7,6 +8,9 @@ import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
 import { PhaseBridge } from '@/entities/PhaseBridge';
 import { PolaritySentinel } from '@/entities/PolaritySentinel';
+import { Hopper } from '@/entities/enemies/Hopper';
+import { Shellback } from '@/entities/enemies/Shellback';
+import { SpinyBit } from '@/entities/enemies/SpinyBit';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -84,6 +88,20 @@ registerEntity('cipher.gate', (scene, spec) => {
     h: spec.h !== undefined ? Number(spec.h) : undefined,
   });
 });
+
+registerEntity('cipher.qblock', (scene, spec) => {
+  const reward =
+    spec.reward === 'coins3' || spec.reward === 'bonus100'
+      ? spec.reward
+      : undefined;
+  return new CipherQBlock(scene, spec.x, spec.y, { reward });
+});
+
+registerEntity('enemy.shell', (scene, spec) => new Shellback(scene, spec.x, spec.y));
+
+registerEntity('enemy.hopper', (scene, spec) => new Hopper(scene, spec.x, spec.y));
+
+registerEntity('enemy.spiny', (scene, spec) => new SpinyBit(scene, spec.x, spec.y));
 
 /**
  * A second NPC type. Copy this pattern for your own characters.

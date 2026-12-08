@@ -52,22 +52,22 @@
     {
       "type": "coin",
       "x": 20,
-      "y": 14
+      "y": 12
     },
     {
       "type": "coin",
       "x": 21,
-      "y": 14
+      "y": 11
     },
     {
       "type": "coin",
       "x": 22,
-      "y": 14
+      "y": 11
     },
     {
       "type": "coin",
       "x": 23,
-      "y": 14
+      "y": 12
     },
     {
       "type": "coin",
@@ -97,42 +97,42 @@
     {
       "type": "coin",
       "x": 40,
-      "y": 14
+      "y": 12
     },
     {
       "type": "coin",
       "x": 41,
-      "y": 14
+      "y": 11
     },
     {
       "type": "coin",
       "x": 42,
-      "y": 14
+      "y": 11
     },
     {
       "type": "coin",
       "x": 43,
-      "y": 14
+      "y": 12
     },
     {
       "type": "coin",
       "x": 49,
-      "y": 11
+      "y": 10
     },
     {
       "type": "coin",
       "x": 50,
-      "y": 11
+      "y": 9
     },
     {
       "type": "coin",
       "x": 51,
-      "y": 11
+      "y": 9
     },
     {
       "type": "coin",
       "x": 52,
-      "y": 11
+      "y": 10
     },
     {
       "type": "enemy.walker",
@@ -148,6 +148,17 @@
       "type": "enemy.walker",
       "x": 47,
       "y": 14
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 14,
+      "y": 11
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 36,
+      "y": 11,
+      "reward": "shield"
     },
     {
       "type": "goal",

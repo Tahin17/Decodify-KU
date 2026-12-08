@@ -35,10 +35,12 @@ export const SCENES = {
   PRELOAD: 'Preload',
   TITLE: 'Title',
   LEVEL_SELECT: 'LevelSelect',
+  COSMETICS: 'Cosmetics',
   GAME: 'Game',
   HUD: 'Hud',
   PAUSE: 'Pause',
   RESULT: 'Result',
+  LEADERBOARD: 'Leaderboard',
 } as const;
 
 export const SAVE_KEY = 'decodify.save.v1';

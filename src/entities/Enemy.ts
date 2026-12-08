@@ -1,13 +1,12 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
+import { resolveWalkerPairCollision } from '@/systems/WalkerPhysics';
 
 /**
- * Base class for anything the player can stomp.
+ * Base class for patrolling and bouncing cyber-enemies.
  *
- * Subclasses implement `tick(time, delta)` and get physics, death handling and
- * a squashed "defeated" animation for free.
- *
- * Adding a new enemy is three small steps — see docs/CHALLENGES.md, challenge 2.
+ * Subclasses implement `tick(time, delta)` and inherit physics, shared
+ * enemy-to-enemy separation (preventing jitter-locking), and stomp defeat.
  */
 export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   declare body: Phaser.Physics.Arcade.Body;
@@ -16,6 +15,10 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
   points = 100;
   /** How fast the enemy patrols, px/s. */
   speed = 60;
+  /** Override upward stomp rebound if desired (e.g. Hopper aerial boost). */
+  stompBounceScale = 1;
+  protected dir: -1 | 1 = -1;
+  protected pairDebounceUntil = 0;
 
   constructor(scene: Phaser.Scene, x: number, y: number, texture: string, frame = 0) {
     super(scene, x, y, texture, frame);
@@ -25,9 +28,52 @@ export abstract class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.body.setCollideWorldBounds(false);
   }
 
+  canSeparateFromPair(): boolean {
+    return this.alive;
+  }
+
+  isStompable(): boolean {
+    return true;
+  }
+
+  /**
+   * Separates two patrolling enemies when they meet head-on so they walk apart
+   * cleanly instead of jitter-locking in place.
+   */
+  separateFrom(other: Enemy, nowMs: number): void {
+    if (this === other || !this.canSeparateFromPair() || !other.canSeparateFromPair()) return;
+    if (nowMs < this.pairDebounceUntil && nowMs < other.pairDebounceUntil) return;
+
+    const res = resolveWalkerPairCollision(
+      { x: this.x, halfW: this.body.halfWidth },
+      { x: other.x, halfW: other.body.halfWidth },
+    );
+
+    this.x = res.aX;
+    other.x = res.bX;
+    this.dir = res.aDir;
+    other.dir = res.bDir;
+    this.setVelocityX(this.dir * this.speed);
+    other.setVelocityX(other.dir * other.speed);
+    this.setFlipX(this.dir > 0);
+    other.setFlipX(other.dir > 0);
+    this.body.updateFromGameObject();
+    other.body.updateFromGameObject();
+
+    this.pairDebounceUntil = nowMs + 140;
+    other.pairDebounceUntil = nowMs + 140;
+  }
+
   override preUpdate(time: number, delta: number): void {
     super.preUpdate(time, delta);
-    if (this.alive) this.tick(time, delta);
+    if (!this.alive) return;
+    const level = (this.scene as { level?: { heightPx: number } }).level;
+    if (level && this.y > level.heightPx + 120) {
+      this.alive = false;
+      this.destroy();
+      return;
+    }
+    this.tick(time, delta);
   }
 
   protected abstract tick(time: number, delta: number): void;

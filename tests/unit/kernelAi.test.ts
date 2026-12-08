@@ -52,6 +52,22 @@ describe('Kernel AI prompts & offline fallbacks', () => {
     expect(lateHint).toContain('Sector 3/3');
     expect(lateHint).toContain('3 resets');
   });
+
+  it('tailors Kernel lines and hints to the specific lastDeathCause', () => {
+    const spikeLines = getFallbackKernelLines(
+      sampleTelemetry({ deaths: 1, lastDeathCause: 'spikes' }),
+    );
+    expect(spikeLines[0]).toContain('(spikes)');
+    expect(spikeLines[1]).toContain('Phase Bridges');
+
+    const sentinelHint = getFallbackSectorHint('1-4', 58, 2, 'sentinel');
+    expect(sentinelHint).toContain('SOURCE');
+
+    const pitPrompt = buildKernelNpcPrompt(
+      sampleTelemetry({ deaths: 2, lastDeathCause: 'pit' }),
+    );
+    expect(pitPrompt).toContain('Last hazard: pit');
+  });
 });
 
 describe('Kernel AI async resilience', () => {

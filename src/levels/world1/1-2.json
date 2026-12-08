@@ -196,13 +196,18 @@
       "y": 14
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.shell",
       "x": 38,
       "y": 14
     },
     {
+      "type": "enemy.hopper",
+      "x": 58,
+      "y": 14
+    },
+    {
       "type": "enemy.walker",
-      "x": 60,
+      "x": 62,
       "y": 14
     },
     {
@@ -212,6 +217,17 @@
       "dx": 5,
       "dy": 0,
       "speed": 90
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 16,
+      "y": 11
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 42,
+      "y": 11,
+      "reward": "bonus100"
     },
     {
       "type": "goal",

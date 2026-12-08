@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { calculateMedal, formatTimeMs } from '@/systems/RunMetrics';
+import {
+  calculateMedal,
+  computeScoreBreakdown,
+  evaluateTimeBonus,
+  formatTimeMs,
+  getLiveParMilestone,
+} from '@/systems/RunMetrics';
 import { SaveManager, type StorageLike } from '@/systems/SaveManager';
 
 function memoryStorage(): StorageLike {
@@ -38,5 +44,51 @@ describe('RunMetrics', () => {
       bestTimeMs: 39_000,
       medal: 'S',
     });
+  });
+
+  it('computes live par milestones and top-of-screen Time Bonus awards cleanly', () => {
+    expect(getLiveParMilestone('1-1', 12_000)).toEqual({
+      rank: 'S',
+      label: 'PAR S < 25s',
+      color: '#ffd166',
+    });
+    expect(getLiveParMilestone('1-1', 31_000)).toEqual({
+      rank: 'A',
+      label: 'PAR A < 40s',
+      color: '#38e8ff',
+    });
+    expect(getLiveParMilestone('1-1', 50_000)).toEqual({
+      rank: 'B',
+      label: 'PAR B < 60s',
+      color: '#dbe7ff',
+    });
+    expect(getLiveParMilestone('1-1', 75_000)).toEqual({
+      rank: 'B',
+      label: 'NO TIME BONUS',
+      color: '#7d8ea6',
+    });
+
+    const awardS = evaluateTimeBonus('1-1', 21_400);
+    expect(awardS?.tier).toBe('S');
+    expect(awardS?.points).toBe(500);
+    expect(awardS?.bannerText).toBe('⚡ TIME BONUS AWARDED! +500 PTS · S-RANK PAR (00:21.4 / 00:25.0)');
+
+    const awardA = evaluateTimeBonus('1-1', 34_200);
+    expect(awardA?.tier).toBe('A');
+    expect(awardA?.points).toBe(250);
+    expect(awardA?.bannerText).toBe('⚡ TIME BONUS AWARDED! +250 PTS · A-RANK PAR (00:34.2 / 00:40.0)');
+
+    expect(evaluateTimeBonus('1-1', 75_000)).toBeUndefined();
+    const slowBreakdown = computeScoreBreakdown({
+      levelId: '1-1',
+      enemyScore: 100,
+      coinsCollected: 4,
+      totalLevelCoins: 10,
+      elapsedMs: 75_000,
+      deaths: 1,
+      flagBonus: 0,
+    });
+    expect(slowBreakdown.speedBonus).toBe(0);
+    expect(slowBreakdown.total).toBe(200);
   });
 });

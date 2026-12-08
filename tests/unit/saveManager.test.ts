@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { COSMETIC_SKINS, hasAffordableLockedSkin } from '@/config/cosmetics';
 import { SaveManager, type StorageLike } from '@/systems/SaveManager';
 
 function memoryStorage(): StorageLike & { dump: () => Map<string, string> } {
@@ -75,5 +76,50 @@ describe('SaveManager', () => {
     expect(second.isUnlocked('1-1')).toBe(true);
     expect(second.isUnlocked('1-2')).toBe(true);
     expect(second.isUnlocked('1-3')).toBe(true);
+  });
+
+  it('migrates legacy v1 saves missing Coin Bank & Cosmetics cleanly', () => {
+    const storage = memoryStorage();
+    storage.setItem(
+      'decodify.save.v1',
+      JSON.stringify({ version: 1, unlocked: ['1-1', '1-2'], best: { '1-1': { coins: 7, score: 650 } } }),
+    );
+    const save = new SaveManager(storage);
+    expect(save.coinBank).toBe(0);
+    expect(save.ownedSkins).toEqual(['classic']);
+    expect(save.equippedSkin).toBe('classic');
+    expect(save.bestFor('1-1')).toEqual({ coins: 7, score: 650 });
+  });
+
+  it('tracks Coin Bank, enforces purchase guards, equips owned skins, and wipes on reset', () => {
+    const storage = memoryStorage();
+    const save = new SaveManager(storage);
+
+    expect(save.addCoinsToBank(35)).toBe(35);
+    expect(hasAffordableLockedSkin(save.coinBank, save.ownedSkins)).toBe(true);
+
+    // Too expensive -> rejected
+    expect(save.unlockSkin('overclock', 140)).toBe(false);
+    expect(save.coinBank).toBe(35);
+
+    // Purchase Neon Visor (30c) -> deducts coins, unlocks & equips
+    expect(save.unlockSkin('visor', 30)).toBe(true);
+    expect(save.coinBank).toBe(5);
+    expect(save.isSkinOwned('visor')).toBe(true);
+    expect(save.equippedSkin).toBe('visor');
+
+    // Persists across reload and rejects equipping unowned skins
+    const reloaded = new SaveManager(storage);
+    expect(reloaded.coinBank).toBe(5);
+    expect(reloaded.equippedSkin).toBe('visor');
+    expect(reloaded.equipSkin('golden')).toBe(false);
+    expect(reloaded.equipSkin('classic')).toBe(true);
+
+    // Title-screen reset wipes Coin Bank & Cosmetics back to classic
+    reloaded.reset();
+    expect(reloaded.coinBank).toBe(0);
+    expect(reloaded.ownedSkins).toEqual(['classic']);
+    expect(reloaded.equippedSkin).toBe('classic');
+    expect(COSMETIC_SKINS).toHaveLength(6);
   });
 });

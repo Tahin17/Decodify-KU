@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { COSMETIC_SKINS, type SkinDef } from '@/config/cosmetics';
 import { seededRandom } from '@/utils/math';
 
 /**
@@ -15,7 +16,15 @@ import { seededRandom } from '@/utils/math';
 
 export const TEX = {
   hero: 'hero',
+  heroVisor: 'hero-visor',
+  heroRetro: 'hero-retro',
+  heroGolden: 'hero-golden',
+  heroPhantom: 'hero-phantom',
+  heroOverclock: 'hero-overclock',
   walker: 'walker',
+  shell: 'enemy-shell',
+  hopper: 'enemy-hopper',
+  spiny: 'enemy-spiny',
   npc: 'npc',
   coin: 'coin',
   goal: 'goal',
@@ -33,6 +42,8 @@ export const TEX = {
   logicNodeDone: 'logic-node-done',
   laserGate: 'laser-gate',
   sourceGrid: 'source-grid',
+  qblockIdle: 'qblock-idle',
+  qblockUsed: 'qblock-used',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -317,12 +328,13 @@ function drawWalker(ctx: Ctx): void {
   frame(32, 2, -1);
 }
 
-function drawHero(ctx: Ctx): void {
+function drawHero(ctx: Ctx, skin: SkinDef): void {
   const ink = '#241a12';
-  const body = '#f7a83c';
-  const bodyDark = '#d9842a';
-  const scarf = '#ef476f';
-  const shoe = '#2c2f3a';
+  const body = skin.bodyHex;
+  const bodyDark = skin.bodyDarkHex;
+  const scarf = skin.trimHex;
+  const shoe = skin.shoeHex;
+  const isPhantom = skin.id === 'phantom';
 
   const drawFrame = (index: number) => {
     const ox = index * HERO_FRAME_SIZE;
@@ -347,13 +359,11 @@ function drawHero(ctx: Ctx): void {
       footA = 26 - lift;
       footB = 26 - (1 - lift);
     } else if (index === 5) {
-      // jump: feet tucked
       footA = 24;
       footB = 24;
       offA = -5;
       offB = 1;
     } else if (index === 6) {
-      // fall: feet spread
       offA = -8;
       offB = 4;
     } else if (hurt) {
@@ -370,48 +380,90 @@ function drawHero(ctx: Ctx): void {
     rounded(ctx, ox + 16 + offB, footB, 6, 4, 2);
     ctx.fill();
 
-    // body
-    ctx.fillStyle = body;
+    // torso
+    ctx.globalAlpha = isPhantom ? 0.72 : 1;
+    ctx.fillStyle = skin.id === 'retro' ? '#ffc999' : body;
     rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
     ctx.fill();
-    ctx.fillStyle = bodyDark;
-    rounded(ctx, ox + 8, 21 + bob, 16, 6, 5);
-    ctx.fill();
 
-    // scarf
-    ctx.fillStyle = scarf;
-    rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
-    ctx.fill();
-    ctx.fillRect(ox + 21, 18 + bob, 5, 3);
-
-    // eyes
-    ctx.fillStyle = '#ffffff';
-    circle(ctx, ox + 13, 12.5 + bob, 2.9);
-    ctx.fill();
-    circle(ctx, ox + 20, 12.5 + bob, 2.9);
-    ctx.fill();
-
-    if (hurt) {
-      ctx.strokeStyle = ink;
-      ctx.lineWidth = 1.4;
-      [13, 20].forEach((x) => {
-        ctx.beginPath();
-        ctx.moveTo(ox + x - 1.6, 11 + bob);
-        ctx.lineTo(ox + x + 1.6, 14.2 + bob);
-        ctx.moveTo(ox + x + 1.6, 11 + bob);
-        ctx.lineTo(ox + x - 1.6, 14.2 + bob);
-        ctx.stroke();
-      });
+    if (skin.id === 'retro') {
+      // overalls lower torso + straps
+      ctx.fillStyle = body;
+      rounded(ctx, ox + 8, 17 + bob, 16, 10, 5);
+      ctx.fill();
+      ctx.fillRect(ox + 10, 14 + bob, 3, 4);
+      ctx.fillRect(ox + 19, 14 + bob, 3, 4);
+      ctx.fillStyle = '#ffd166';
+      ctx.fillRect(ox + 11, 18 + bob, 2, 2);
+      ctx.fillRect(ox + 19, 18 + bob, 2, 2);
     } else {
-      ctx.fillStyle = ink;
-      circle(ctx, ox + 14, 13.2 + bob, 1.3);
+      ctx.fillStyle = bodyDark;
+      rounded(ctx, ox + 8, 21 + bob, 16, 6, 5);
       ctx.fill();
-      circle(ctx, ox + 21, 13.2 + bob, 1.3);
+    }
+    ctx.globalAlpha = 1;
+
+    // scarf / chest belt or core
+    if (skin.id === 'phantom') {
+      ctx.fillStyle = '#9b72ff';
+      ctx.fillRect(ox + 13, 18 + bob, 6, 4);
+      ctx.fillStyle = '#38e8ff';
+      ctx.fillRect(ox + 15, 19 + bob, 2, 2);
+    } else if (skin.id !== 'retro') {
+      ctx.fillStyle = scarf;
+      rounded(ctx, ox + 8, 16 + bob, 16, 4, 2);
       ctx.fill();
+      ctx.fillRect(ox + 21, 18 + bob, 5, 3);
+    }
+
+    // eyes / visor per skin
+    if (skin.id === 'visor') {
+      ctx.fillStyle = '#091522';
+      rounded(ctx, ox + 10, 10 + bob, 14, 6, 2);
+      ctx.fill();
+      ctx.fillStyle = hurt ? '#ff4d6d' : '#38e8ff';
+      ctx.fillRect(ox + 12, 12 + bob, 11, 2);
+    } else if (skin.id === 'overclock') {
+      ctx.fillStyle = '#0f0a14';
+      rounded(ctx, ox + 10, 10.5 + bob, 13, 5.5, 2);
+      ctx.fill();
+      ctx.fillStyle = hurt ? '#ffffff' : '#ff2a5f';
+      ctx.fillRect(ox + 12, 12.5 + bob, 9, 2);
+    } else if (skin.id === 'phantom') {
+      ctx.fillStyle = hurt ? '#ff6b8b' : '#7ef2d0';
+      circle(ctx, ox + 13, 12.5 + bob, 2.3);
+      ctx.fill();
+      circle(ctx, ox + 20, 12.5 + bob, 2.3);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = '#ffffff';
+      circle(ctx, ox + 13, 12.5 + bob, 2.9);
+      ctx.fill();
+      circle(ctx, ox + 20, 12.5 + bob, 2.9);
+      ctx.fill();
+
+      if (hurt) {
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = 1.4;
+        [13, 20].forEach((x) => {
+          ctx.beginPath();
+          ctx.moveTo(ox + x - 1.6, 11 + bob);
+          ctx.lineTo(ox + x + 1.6, 14.2 + bob);
+          ctx.moveTo(ox + x + 1.6, 11 + bob);
+          ctx.lineTo(ox + x - 1.6, 14.2 + bob);
+          ctx.stroke();
+        });
+      } else {
+        ctx.fillStyle = skin.id === 'golden' ? '#2c5f3f' : ink;
+        circle(ctx, ox + 14, 13.2 + bob, 1.3);
+        ctx.fill();
+        circle(ctx, ox + 21, 13.2 + bob, 1.3);
+        ctx.fill();
+      }
     }
 
     // arms
-    ctx.fillStyle = body;
+    ctx.fillStyle = skin.id === 'retro' ? '#e63946' : body;
     if (index === 5) {
       rounded(ctx, ox + 5, 10 + bob, 4, 8, 2);
       ctx.fill();
@@ -422,16 +474,194 @@ function drawHero(ctx: Ctx): void {
       ctx.fill();
     }
 
-    // outline
-    ctx.strokeStyle = 'rgba(36, 26, 18, 0.55)';
-    ctx.lineWidth = 1;
+    // outline (glowing wireframe for phantom, crisp dark ink otherwise)
+    ctx.strokeStyle = isPhantom ? '#38e8ff' : 'rgba(36, 26, 18, 0.6)';
+    ctx.lineWidth = isPhantom ? 1.4 : 1;
     rounded(ctx, ox + 8, 7 + bob, 16, 20, 7);
     ctx.stroke();
+
+    // distinct headgear / crest silhouettes on top
+    if (skin.id === 'visor') {
+      ctx.fillStyle = '#38e8ff';
+      ctx.fillRect(ox + 9, 6 + bob, 2, 4);
+      ctx.fillRect(ox + 8, 4 + bob, 4, 2);
+    } else if (skin.id === 'retro') {
+      ctx.fillStyle = '#e63946';
+      rounded(ctx, ox + 8, 5 + bob, 16, 5, 3);
+      ctx.fill();
+      ctx.fillRect(ox + 15, 8 + bob, 12, 2.5);
+      ctx.fillStyle = '#ffffff';
+      circle(ctx, ox + 17, 7.2 + bob, 1.5);
+      ctx.fill();
+    } else if (skin.id === 'golden') {
+      ctx.fillStyle = '#fff3b0';
+      ctx.fillRect(ox + 10, 5 + bob, 12, 3);
+      ctx.fillRect(ox + 10, 2 + bob, 2.5, 4);
+      ctx.fillRect(ox + 15, 1.5 + bob, 2.5, 4.5);
+      ctx.fillRect(ox + 20, 2 + bob, 2.5, 4);
+    } else if (skin.id === 'phantom') {
+      ctx.strokeStyle = '#9b72ff';
+      ctx.lineWidth = 1.3;
+      ctx.strokeRect(ox + 11, 3 + bob, 10, 2);
+    } else if (skin.id === 'overclock') {
+      ctx.fillStyle = '#ff2a5f';
+      ctx.beginPath();
+      ctx.moveTo(ox + 9, 8 + bob);
+      ctx.lineTo(ox + 6, 2 + bob);
+      ctx.lineTo(ox + 13, 7 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(ox + 23, 8 + bob);
+      ctx.lineTo(ox + 26, 2 + bob);
+      ctx.lineTo(ox + 19, 7 + bob);
+      ctx.closePath();
+      ctx.fill();
+    }
 
     ctx.restore();
   };
 
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
+}
+
+function drawShellback(ctx: Ctx): void {
+  // 4 frames of 32x32: 0,1 patrol | 2 shell_idle | 3 shell_sliding
+  ctx.clearRect(0, 0, 128, 32);
+  const drawShellDome = (ox: number, top: number, sliding: boolean) => {
+    ctx.fillStyle = sliding ? '#0e7c66' : '#189e78';
+    rounded(ctx, ox + 4, top, 24, 14, 7);
+    ctx.fill();
+    ctx.fillStyle = sliding ? '#7ef2d0' : '#4ef2c4';
+    ctx.fillRect(ox + 8, top + 2, 16, 3);
+    ctx.fillStyle = sliding ? '#ffffff' : '#0f382d';
+    ctx.fillRect(ox + 11, top + 6, 4, 4);
+    ctx.fillRect(ox + 17, top + 6, 4, 4);
+    ctx.strokeStyle = '#9ff6ff';
+    ctx.lineWidth = 1.2;
+    rounded(ctx, ox + 4, top, 24, 14, 7);
+    ctx.stroke();
+  };
+
+  for (let i = 0; i < 2; i++) {
+    const ox = i * 32;
+    const shift = i === 0 ? 1 : -1;
+    // belly + head peeking left
+    ctx.fillStyle = '#e8c47a';
+    rounded(ctx, ox + 6, 17, 20, 10, 4);
+    ctx.fill();
+    ctx.fillStyle = '#122030';
+    ctx.fillRect(ox + 7, 19, 4, 4);
+    ctx.fillStyle = '#7ef2d0';
+    ctx.fillRect(ox + 8, 20, 2, 2);
+    // feet
+    ctx.fillStyle = '#1f4d43';
+    rounded(ctx, ox + 7 + shift, 27, 7, 4, 2);
+    ctx.fill();
+    rounded(ctx, ox + 18 - shift, 27, 7, 4, 2);
+    ctx.fill();
+    drawShellDome(ox, 9 + (i % 2), false);
+  }
+
+  // frame 2: retracted idle shell
+  drawShellDome(64, 16, false);
+  // frame 3: sliding bright shell
+  drawShellDome(96, 16, true);
+}
+
+function drawHopper(ctx: Ctx): void {
+  // 2 frames of 32x32: 0 wings down, 1 wings raised
+  ctx.clearRect(0, 0, 64, 32);
+  for (let i = 0; i < 2; i++) {
+    const ox = i * 32;
+    const wingY = i === 0 ? 13 : 4;
+    // wings behind body
+    ctx.fillStyle = '#ffe9a8';
+    ctx.beginPath();
+    ctx.moveTo(ox + 16, 15);
+    ctx.lineTo(ox + 29, wingY);
+    ctx.lineTo(ox + 25, wingY + 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(ox + 12, 15);
+    ctx.lineTo(ox + 3, wingY + 1);
+    ctx.lineTo(ox + 7, wingY + 7);
+    ctx.closePath();
+    ctx.fill();
+
+    // body
+    ctx.fillStyle = '#f59e0b';
+    rounded(ctx, ox + 6, 10, 20, 18, 8);
+    ctx.fill();
+    ctx.fillStyle = '#ffd166';
+    rounded(ctx, ox + 8, 12, 16, 6, 4);
+    ctx.fill();
+    // eyes
+    ctx.fillStyle = '#1b2430';
+    ctx.fillRect(ox + 9, 16, 4, 4);
+    ctx.fillRect(ox + 19, 16, 4, 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(ox + 10, 17, 2, 2);
+    ctx.fillRect(ox + 20, 17, 2, 2);
+    // boots
+    ctx.fillStyle = '#92400e';
+    ctx.fillRect(ox + 9, 27, 5, 4);
+    ctx.fillRect(ox + 18, 27, 5, 4);
+  }
+}
+
+function drawSpinyBit(ctx: Ctx): void {
+  // 4 frames of 32x32: 0,1 compiled crimson spiked | 2,3 source cyan flat wireframe
+  ctx.clearRect(0, 0, 128, 32);
+  for (let i = 0; i < 4; i++) {
+    const ox = i * 32;
+    const isSource = i >= 2;
+    const shift = i % 2 === 0 ? 1 : -1;
+
+    if (!isSource) {
+      // jagged top spikes (lethal)
+      ctx.fillStyle = '#ffd6df';
+      for (let sx = 6; sx <= 22; sx += 5) {
+        ctx.beginPath();
+        ctx.moveTo(ox + sx, 13);
+        ctx.lineTo(ox + sx + 2.5, 4);
+        ctx.lineTo(ox + sx + 5, 13);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = '#c92a4a';
+      rounded(ctx, ox + 4, 12, 24, 15, 6);
+      ctx.fill();
+      ctx.fillStyle = '#ff6b8b';
+      ctx.fillRect(ox + 6, 14, 20, 3);
+      ctx.fillStyle = '#1b1429';
+      ctx.fillRect(ox + 8, 19, 4, 3);
+      ctx.fillRect(ox + 20, 19, 4, 3);
+      ctx.fillStyle = '#ffccd5';
+      ctx.fillRect(ox + 9, 20, 2, 1.5);
+      ctx.fillRect(ox + 21, 20, 2, 1.5);
+      ctx.fillStyle = '#731126';
+      ctx.fillRect(ox + 7 + shift, 27, 6, 4);
+      ctx.fillRect(ox + 19 - shift, 27, 6, 4);
+    } else {
+      // flat cyan wireframe (stompable in SOURCE)
+      ctx.fillStyle = 'rgba(56, 232, 255, 0.25)';
+      rounded(ctx, ox + 4, 14, 24, 13, 4);
+      ctx.fill();
+      ctx.strokeStyle = '#38e8ff';
+      ctx.lineWidth = 1.8;
+      rounded(ctx, ox + 4, 14, 24, 13, 4);
+      ctx.stroke();
+      ctx.fillStyle = '#9ff6ff';
+      ctx.fillRect(ox + 6, 14, 20, 2);
+      ctx.fillRect(ox + 9, 19, 3, 2);
+      ctx.fillRect(ox + 20, 19, 3, 2);
+      ctx.fillStyle = '#38e8ff';
+      ctx.fillRect(ox + 7 + shift, 27, 6, 3);
+      ctx.fillRect(ox + 19 - shift, 27, 6, 3);
+    }
+  }
 }
 
 function drawPhaseBridge(ctx: Ctx): void {
@@ -544,6 +774,38 @@ function drawSourceGrid(ctx: Ctx): void {
   ctx.fillRect(0, 0, 2, 2);
 }
 
+function drawQBlock(ctx: Ctx, used: boolean): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.fillStyle = used ? '#2a3342' : '#e09f24';
+  rounded(ctx, 1, 1, 30, 30, 4);
+  ctx.fill();
+
+  ctx.fillStyle = used ? '#39465a' : '#ffd166';
+  rounded(ctx, 3, 3, 26, 24, 3);
+  ctx.fill();
+
+  ctx.strokeStyle = used ? '#18202c' : '#8a5508';
+  ctx.lineWidth = 2;
+  rounded(ctx, 1, 1, 30, 30, 4);
+  ctx.stroke();
+
+  // corner rivets
+  ctx.fillStyle = used ? '#56677d' : '#9c6410';
+  [5, 27].forEach((rx) => {
+    [5, 27].forEach((ry) => {
+      ctx.fillRect(rx - 1, ry - 1, 2, 2);
+    });
+  });
+
+  if (!used) {
+    ctx.fillStyle = '#5c3400';
+    ctx.font = 'bold 18px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('?', 16, 17);
+  }
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -560,23 +822,37 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.logicNodeDone, 28, 28, (ctx) => drawLogicNode(ctx, true));
   makeCanvas(scene, TEX.laserGate, 20, 32, drawLaserGate);
   makeCanvas(scene, TEX.sourceGrid, 32, 32, drawSourceGrid);
+  makeCanvas(scene, TEX.qblockIdle, 32, 32, (ctx) => drawQBlock(ctx, false));
+  makeCanvas(scene, TEX.qblockUsed, 32, 32, (ctx) => drawQBlock(ctx, true));
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);
   makeCanvas(scene, TEX.walker, 64, 32, drawWalker);
+  makeCanvas(scene, TEX.shell, 128, 32, drawShellback);
+  makeCanvas(scene, TEX.hopper, 64, 32, drawHopper);
+  makeCanvas(scene, TEX.spiny, 128, 32, drawSpinyBit);
   makeCanvas(scene, TEX.particle, 8, 8, (ctx) => {
     circle(ctx, 4, 4, 4);
     ctx.fillStyle = '#ffffff';
     ctx.fill();
   });
 
-  // Hero and walker are strips, so we slice them into frames manually.
-  makeCanvas(scene, TEX.hero, HERO_FRAME_SIZE * HERO_FRAME_COUNT, HERO_FRAME_SIZE, (ctx) => {
-    drawHero(ctx);
-  });
-  addStripFrames(scene, TEX.hero, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
+  // Generate all cosmetic hero sprite strips and enemy sheets, then slice frames.
+  for (const skin of COSMETIC_SKINS) {
+    makeCanvas(
+      scene,
+      skin.textureKey,
+      HERO_FRAME_SIZE * HERO_FRAME_COUNT,
+      HERO_FRAME_SIZE,
+      (ctx) => drawHero(ctx, skin),
+    );
+    addStripFrames(scene, skin.textureKey, HERO_FRAME_COUNT, HERO_FRAME_SIZE);
+  }
 
   addStripFrames(scene, TEX.walker, 2, 32);
+  addStripFrames(scene, TEX.shell, 4, 32);
+  addStripFrames(scene, TEX.hopper, 2, 32);
+  addStripFrames(scene, TEX.spiny, 4, 32);
 }
 
 function addStripFrames(scene: Phaser.Scene, key: string, count: number, size: number): void {

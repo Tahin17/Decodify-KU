@@ -5,8 +5,10 @@ import '@/content';
 import { GAME } from '@/config/game';
 import { TUNING } from '@/config/physics';
 import { BootScene, PreloadScene, TitleScene } from '@/scenes/BootScene';
+import { CosmeticsScene } from '@/scenes/CosmeticsScene';
 import { GameScene } from '@/scenes/GameScene';
 import { HudScene } from '@/scenes/HudScene';
+import { LeaderboardScene } from '@/scenes/LeaderboardScene';
 import { LevelSelectScene } from '@/scenes/LevelSelectScene';
 import { PauseScene } from '@/scenes/PauseScene';
 import { ResultScene } from '@/scenes/ResultScene';
@@ -20,7 +22,7 @@ const config: Phaser.Types.Core.GameConfig = {
   pixelArt: true,
   roundPixels: true,
   scale: {
-    mode: Phaser.Scale.FIT,
+    mode: Phaser.Scale.EXPAND,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
   physics: {
@@ -36,6 +38,8 @@ const config: Phaser.Types.Core.GameConfig = {
     PreloadScene,
     TitleScene,
     LevelSelectScene,
+    CosmeticsScene,
+    LeaderboardScene,
     GameScene,
     HudScene,
     PauseScene,

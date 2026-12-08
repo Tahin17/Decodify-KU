@@ -93,7 +93,7 @@
       "solidIn": "compiled"
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.hopper",
       "x": 33,
       "y": 11
     },
@@ -141,9 +141,14 @@
       "safeIn": "source"
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.shell",
       "x": 64,
       "y": 11
+    },
+    {
+      "type": "enemy.spiny",
+      "x": 89,
+      "y": 10
     },
     {
       "type": "coin",
@@ -208,6 +213,17 @@
       "type": "coin",
       "x": 96,
       "y": 10
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 8,
+      "y": 11,
+      "reward": "bonus100"
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 63,
+      "y": 8
     },
     {
       "type": "goal",

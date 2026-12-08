@@ -1,3 +1,4 @@
+import { DEFAULT_SKIN_ID, getSkinDef } from '@/config/cosmetics';
 import { SAVE_KEY } from '@/config/game';
 import { medalRankValue } from '@/systems/RunMetrics';
 import type { MedalRank } from '@/types';
@@ -22,12 +23,25 @@ export interface SaveData {
   unlocked: string[];
   /** Personal bests per level id. */
   best: Record<string, BestEntry>;
+  /** Persistent spendable coin bank (deposited on stage completion only). */
+  coinBank: number;
+  /** Cosmetic skin IDs unlocked by the player. */
+  ownedSkins: string[];
+  /** Currently equipped cosmetic skin ID. */
+  equippedSkin: string;
 }
 
 const DEFAULT_UNLOCKED = ['1-1'];
 
 function defaultSave(): SaveData {
-  return { version: 1, unlocked: [...DEFAULT_UNLOCKED], best: {} };
+  return {
+    version: 1,
+    unlocked: [...DEFAULT_UNLOCKED],
+    best: {},
+    coinBank: 0,
+    ownedSkins: [DEFAULT_SKIN_ID],
+    equippedSkin: DEFAULT_SKIN_ID,
+  };
 }
 
 function detectStorage(): StorageLike | null {
@@ -66,6 +80,17 @@ export class SaveManager {
 
   private migrate(raw: Partial<SaveData>): SaveData {
     if (raw.version !== 1) return defaultSave();
+    const owned =
+      Array.isArray(raw.ownedSkins) && raw.ownedSkins.length > 0
+        ? [...new Set([DEFAULT_SKIN_ID, ...raw.ownedSkins.filter((s) => typeof s === 'string')])]
+        : [DEFAULT_SKIN_ID];
+    const rawEquipped = typeof raw.equippedSkin === 'string' ? raw.equippedSkin : DEFAULT_SKIN_ID;
+    const equipped = owned.includes(rawEquipped) ? rawEquipped : DEFAULT_SKIN_ID;
+    const coinBank =
+      typeof raw.coinBank === 'number' && Number.isFinite(raw.coinBank) && raw.coinBank >= 0
+        ? Math.floor(raw.coinBank)
+        : 0;
+
     return {
       version: 1,
       unlocked:
@@ -73,6 +98,9 @@ export class SaveManager {
           ? [...new Set([...DEFAULT_UNLOCKED, ...raw.unlocked])]
           : [...DEFAULT_UNLOCKED],
       best: raw.best && typeof raw.best === 'object' ? raw.best : {},
+      coinBank,
+      ownedSkins: owned,
+      equippedSkin: equipped,
     };
   }
 
@@ -90,7 +118,53 @@ export class SaveManager {
       version: this.data.version,
       unlocked: [...this.data.unlocked],
       best: { ...this.data.best },
+      coinBank: this.data.coinBank,
+      ownedSkins: [...this.data.ownedSkins],
+      equippedSkin: this.data.equippedSkin,
     };
+  }
+
+  get coinBank(): number {
+    return this.data.coinBank;
+  }
+
+  get ownedSkins(): readonly string[] {
+    return this.data.ownedSkins;
+  }
+
+  get equippedSkin(): string {
+    return this.data.equippedSkin;
+  }
+
+  isSkinOwned(skinId: string): boolean {
+    return this.data.ownedSkins.includes(skinId);
+  }
+
+  addCoinsToBank(amount: number): number {
+    const clean = Math.max(0, Math.floor(amount));
+    if (clean === 0) return this.data.coinBank;
+    this.data.coinBank += clean;
+    this.persist();
+    return this.data.coinBank;
+  }
+
+  unlockSkin(skinId: string, cost: number): boolean {
+    if (this.isSkinOwned(skinId)) return false;
+    const skin = getSkinDef(skinId);
+    const price = Math.max(0, Math.floor(cost));
+    if (skin.id !== skinId || this.data.coinBank < price) return false;
+    this.data.coinBank -= price;
+    this.data.ownedSkins.push(skinId);
+    this.data.equippedSkin = skinId;
+    this.persist();
+    return true;
+  }
+
+  equipSkin(skinId: string): boolean {
+    if (!this.isSkinOwned(skinId)) return false;
+    this.data.equippedSkin = skinId;
+    this.persist();
+    return true;
   }
 
   isUnlocked(levelId: string): boolean {

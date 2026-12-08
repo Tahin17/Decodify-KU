@@ -1,6 +1,9 @@
 import Phaser from 'phaser';
 import { DEPTH, GAME, SCENES } from '@/config/game';
+import { drawCornerTicks, UI_THEME } from '@/config/uiTheme';
 import { assist } from '@/systems/AssistMode';
+import { audio } from '@/systems/AudioSynth';
+import { gameState } from '@/systems/GameState';
 import { Button } from '@/ui/Button';
 import { input } from '@/systems/InputManager';
 
@@ -15,21 +18,28 @@ export class PauseScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? '1-1';
     input.clearTransient();
+    audio.duckMusic(true);
+
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cx = w / 2;
+    const cy = h / 2;
 
     this.add
-      .rectangle(0, 0, GAME.WIDTH, GAME.HEIGHT, 0x05080d, 0.72)
+      .rectangle(0, 0, w, h, 0x05080d, 0.72)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.overlay - 2);
 
     const panel = this.add
-      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT / 2, 420, 400, 0x0f1928, 0.96)
+      .rectangle(cx, cy, 420, 400, UI_THEME.panelBg, 0.96)
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay - 1);
-    panel.setStrokeStyle(2, 0x38e8ff, 0.45);
+    panel.setStrokeStyle(2, UI_THEME.cyanBorder, 0.5);
+    drawCornerTicks(this, cx, cy, 420, 400, UI_THEME.cyanBorder, DEPTH.overlay);
 
     this.add
-      .text(GAME.WIDTH / 2, 118, 'PAUSED', {
+      .text(cx, cy - 152, 'PAUSED', {
         fontFamily: GAME.FONT,
         fontSize: '48px',
         fontStyle: 'bold',
@@ -40,20 +50,20 @@ export class PauseScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.overlay);
 
-    new Button(this, GAME.WIDTH / 2, 200, 'Resume', {
+    new Button(this, cx, cy - 70, 'Resume', {
       primary: true,
       onClick: () => this.resume(),
     }).setDepth(DEPTH.overlay);
-    new Button(this, GAME.WIDTH / 2, 256, 'Restart level', {
+    new Button(this, cx, cy - 14, 'Restart level', {
       onClick: () => this.restart(),
     }).setDepth(DEPTH.overlay);
-    new Button(this, GAME.WIDTH / 2, 312, 'Quit to level select', {
+    new Button(this, cx, cy + 42, 'Quit to level select', {
       onClick: () => this.quit(),
     }).setDepth(DEPTH.overlay);
 
     const assistLabel = () => `Assist Mode: ${assist.isEnabled ? 'ON' : 'OFF'} [T]`;
     const assistText = this.add
-      .text(GAME.WIDTH / 2, 368, assistLabel(), {
+      .text(cx, cy + 98, assistLabel(), {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: assist.isEnabled ? '#7ef2d0' : '#b9c9dd',
@@ -69,7 +79,7 @@ export class PauseScene extends Phaser.Scene {
       });
 
     this.add
-      .text(GAME.WIDTH / 2, 424, 'ESC / P  resume   ·   R  restart   ·   T  assist   ·   Q  quit', {
+      .text(cx, cy + 154, 'ESC / P  resume   ·   R  restart   ·   T  assist   ·   Q  quit', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -85,22 +95,38 @@ export class PauseScene extends Phaser.Scene {
       assistText.setText(assistLabel()).setColor(on ? '#7ef2d0' : '#b9c9dd');
     });
     this.input.keyboard?.on('keydown-Q', () => this.quit());
+
+    const onResize = (size: Phaser.Structs.Size) => {
+      if (!this.sys.isActive()) return;
+      if (size.width === w && size.height === h) return;
+      this.scene.restart({ levelId: this.levelId });
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
+    });
   }
 
   private resume(): void {
+    audio.duckMusic(false);
     this.scene.resume(SCENES.GAME);
     this.scene.stop();
   }
 
   private restart(): void {
+    audio.duckMusic(false);
+    gameState.restartStage(this.levelId);
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);
     manager.stop(SCENES.GAME);
-    manager.start(SCENES.GAME, { levelId: this.levelId });
+    manager.start(SCENES.GAME, { levelId: this.levelId, respawn: false });
   }
 
   private quit(): void {
+    audio.duckMusic(false);
+    audio.startMusic('menu');
+    gameState.reset();
     const manager = this.scene.manager;
     manager.stop(SCENES.PAUSE);
     manager.stop(SCENES.HUD);

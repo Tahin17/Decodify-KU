@@ -111,7 +111,12 @@
       "y": 5
     },
     {
-      "type": "enemy.walker",
+      "type": "enemy.hopper",
+      "x": 34,
+      "y": 10
+    },
+    {
+      "type": "enemy.shell",
       "x": 42,
       "y": 10
     },
@@ -181,6 +186,22 @@
       "type": "coin",
       "x": 81,
       "y": 10
+    },
+    {
+      "type": "enemy.spiny",
+      "x": 75,
+      "y": 10
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 32,
+      "y": 7,
+      "reward": "bonus100"
+    },
+    {
+      "type": "cipher.qblock",
+      "x": 74,
+      "y": 7
     },
     {
       "type": "goal",

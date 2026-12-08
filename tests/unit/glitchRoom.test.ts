@@ -4,6 +4,10 @@ import {
   FALLBACK_GLITCH_BLUEPRINTS,
   generateGlitchRoom,
   isValidGlitchBlueprint,
+  nextFallbackBlueprint,
+  VALID_GLITCH_MUTATORS,
+  VALID_GLITCH_SECTORS,
+  VALID_GLITCH_THEMES,
   type GlitchBlueprint,
   type GlitchSectorType,
 } from '@/ai/glitchRoom';
@@ -98,6 +102,38 @@ describe('Glitch Room blueprint validation & compilation', () => {
     expect(isRuntimeLevel('1-5')).toBe(false);
     expect(nextLevel('1-5')).toBeUndefined();
     expect(nextLevel('ai-glitch-iso')).toBeUndefined();
+  });
+
+  it('validates all 7 sector chunks, 4 themes, and 5 mutators cleanly', () => {
+    expect(VALID_GLITCH_SECTORS).toHaveLength(7);
+    expect(VALID_GLITCH_THEMES).toHaveLength(4);
+    expect(VALID_GLITCH_MUTATORS).toHaveLength(5);
+
+    VALID_GLITCH_SECTORS.forEach((sector, idx) => {
+      const bp: GlitchBlueprint = {
+        name: `Chunk ${sector}`,
+        theme: VALID_GLITCH_THEMES[idx % VALID_GLITCH_THEMES.length],
+        sectors: [sector, VALID_GLITCH_SECTORS[(idx + 1) % 7], VALID_GLITCH_SECTORS[(idx + 2) % 7]],
+        sentinelSpeed: 86,
+        nodeLayer: idx % 2 === 0 ? 'source' : 'compiled',
+        channelName: `ch${idx}`,
+        mutator: VALID_GLITCH_MUTATORS[idx % VALID_GLITCH_MUTATORS.length],
+      };
+      expect(isValidGlitchBlueprint(bp)).toBe(true);
+      const level = compileGlitchBlueprint(bp, `chunk-${sector}`, 'offline');
+      const { errors, warnings } = validateLevel(level, `chunk-${sector}`);
+      expect(errors).toEqual([]);
+      expect(warnings).toEqual([]);
+      expect(level.mutator).toBe(bp.mutator);
+    });
+  });
+
+  it('avoids repeating the exact previous room when generating offline blueprints sequentially', () => {
+    const first = nextFallbackBlueprint();
+    const second = nextFallbackBlueprint();
+    const sig1 = `${first.theme}|${first.mutator}|${first.sectors.join(',')}`;
+    const sig2 = `${second.theme}|${second.mutator}|${second.sectors.join(',')}`;
+    expect(sig1).not.toBe(sig2);
   });
 });
 

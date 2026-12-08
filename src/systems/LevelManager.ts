@@ -34,6 +34,8 @@ export class LevelManager {
   goal?: Goal;
 
   private solidGrid = new Set<string>();
+  private spikeGrid = new Set<string>();
+  private hazardTileGrid = new Set<string>();
   private spawned: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
@@ -63,11 +65,30 @@ export class LevelManager {
     return { x: tileCenter(tx, this.tileSize), y: tileCenter(ty, this.tileSize) };
   }
 
-  /** Is the tile under this world position solid? Used for ledge detection. */
+  /** Is the tile under this world position solid? Used for safe respawn and ground queries. */
   isSolidAt(px: number, py: number): boolean {
     const col = Math.floor(px / this.tileSize);
     const row = Math.floor(py / this.tileSize);
     return this.solidGrid.has(`${col},${row}`);
+  }
+
+  /** Is there a spike tile at this world position? */
+  isSpikeAt(px: number, py: number): boolean {
+    const col = Math.floor(px / this.tileSize);
+    const row = Math.floor(py / this.tileSize);
+    return this.spikeGrid.has(`${col},${row}`);
+  }
+
+  /** Is there a spike or spring tile at this world position? */
+  isTileHazardAt(px: number, py: number): boolean {
+    const col = Math.floor(px / this.tileSize);
+    const row = Math.floor(py / this.tileSize);
+    return this.hazardTileGrid.has(`${col},${row}`);
+  }
+
+  /** Walkers treat static solids and spike-topped tiles as walkable ground. */
+  isWalkableForEnemy(px: number, py: number): boolean {
+    return this.isSolidAt(px, py) || this.isSpikeAt(px, py);
   }
 
   private kindAt(x: number, y: number): TileKind | null {
@@ -99,9 +120,12 @@ export class LevelManager {
             this.scene.add.image(px, py, TEX.tileOneway).setDepth(DEPTH.oneway);
             break;
           case 'spike':
+            this.spikeGrid.add(`${x},${y}`);
+            this.hazardTileGrid.add(`${x},${y}`);
             this.spawned.push(new Spikes(this.scene, px, py));
             break;
           case 'spring':
+            this.hazardTileGrid.add(`${x},${y}`);
             this.spawned.push(new Spring(this.scene, px, py));
             break;
         }

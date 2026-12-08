@@ -10,12 +10,10 @@ import { TUNING_KEY } from './game';
  * See docs/TUNING.md for what each knob does and how to tune it.
  */
 export const TUNING = {
-  // TODO(workshop): tune these with the `~` panel, then paste your values here
-  // (challenge 5).
   /** Downward acceleration, px/s². Arcade physics world gravity. */
-  gravity: 1900,
+  gravity: 1300,
   /** Terminal fall speed, px/s. */
-  maxFall: 900,
+  maxFall: 550,
 
   /** Horizontal acceleration while a direction is held, px/s². */
   runAccel: 2400,
@@ -27,7 +25,7 @@ export const TUNING = {
   maxRun: 265,
 
   /** Instant upward speed applied on jump, px/s. Height ≈ v² / (2·gravity). */
-  jumpVelocity: 650,
+  jumpVelocity: 550,
   /** Multiply upward velocity by this when jump is released early. */
   jumpCut: 0.45,
   /** Grace period after leaving a ledge where a jump still works, ms. */
@@ -38,7 +36,7 @@ export const TUNING = {
   /** Upward speed after stomping an enemy, px/s. */
   stompBounce: 430,
   /** Upward speed from a spring, px/s. */
-  springVelocity: 1000,
+  springVelocity: 660,
 
   /** Invulnerability window after taking a hit, ms. */
   invulnMs: 1200,

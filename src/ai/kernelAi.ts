@@ -1,5 +1,5 @@
 import { ask, askLines, type AskOptions } from '@/ai/client';
-import type { AiConnectionStatus, RealityLayer } from '@/types';
+import type { AiConnectionStatus, DeathCause, RealityLayer } from '@/types';
 
 export interface RunTelemetry {
   levelId: string;
@@ -11,6 +11,7 @@ export interface RunTelemetry {
   playerTileX: number;
   playerTileY: number;
   layer: RealityLayer;
+  lastDeathCause?: DeathCause;
 }
 
 export interface KernelDialogueResult {
@@ -60,14 +61,26 @@ const SECTOR_HINTS: Record<string, SectorHintRule[]> = {
   ],
 };
 
+const CAUSE_TIPS: Record<Exclude<DeathCause, 'none'>, string> = {
+  pit: 'Pit recovery: pulse E/Shift mid-air so cyan Phase Bridges catch your fall.',
+  spikes: 'Spikes hazard: short-hop carefully or shift to SOURCE to route via Phase Bridges.',
+  walker: 'Walker stomp: land on purple Walkers from above—chain air stomps for 2x-8x score!',
+  sentinel: 'Sentinel polarity: shift to SOURCE (E/Shift) to turn crimson Sentinels into green lifts.',
+  spiny: 'SpinyBit is spiked in COMPILED—shift to SOURCE (E/Shift) to flatten and stomp it!',
+};
+
 /** Builds a concise telemetry-grounded prompt for Demo A (`Kernel` NPC). */
 export function buildKernelNpcPrompt(t: RunTelemetry): string {
   const sec = Math.round(t.elapsedMs / 1000);
+  const causeLine =
+    t.lastDeathCause && t.lastDeathCause !== 'none'
+      ? `Last hazard: ${t.lastDeathCause}.`
+      : 'No hazards hit yet.';
   return [
     `Stage: "${t.levelName}" (${t.levelId}).`,
-    `Telemetry: ${t.deaths} deaths, ${t.swaps} Decoder Pulse swaps, ${t.coins} coins, ${sec}s elapsed, current layer=${t.layer}.`,
+    `Telemetry: ${t.deaths} deaths, ${t.swaps} Decoder Pulse swaps, ${t.coins} coins, ${sec}s elapsed, current layer=${t.layer}. ${causeLine}`,
     'Write 3 crisp dialogue lines (max 11 words each) as Kernel, a witty game-debugger NPC in Decodify.',
-    'React directly to their deaths or swap pace and remind them E/Shift shifts reality.',
+    'React directly to their deaths or last hazard and remind them E/Shift shifts reality.',
     'Plain text only, one line per sentence, no numbering or quotes.',
   ].join('\n');
 }
@@ -75,6 +88,14 @@ export function buildKernelNpcPrompt(t: RunTelemetry): string {
 /** Deterministic telemetry-aware fallback lines when offline or timed out. */
 export function getFallbackKernelLines(t: RunTelemetry): string[] {
   const sec = Math.round(t.elapsedMs / 1000);
+
+  if (t.deaths >= 1 && t.lastDeathCause && t.lastDeathCause !== 'none') {
+    return [
+      `Kernel log: ${t.deaths} reset${t.deaths === 1 ? '' : 's'} (${t.lastDeathCause}) in ${t.levelName}.`,
+      CAUSE_TIPS[t.lastDeathCause],
+      'Press H anytime for a tactical sector hint.',
+    ];
+  }
 
   if (t.deaths >= 3) {
     return [
@@ -110,27 +131,39 @@ export function getFallbackKernelLines(t: RunTelemetry): string[] {
 /** Builds a non-spoiler sector hint prompt for Demo C (`[H]` key). */
 export function buildSectorHintPrompt(t: RunTelemetry): string {
   const sec = Math.round(t.elapsedMs / 1000);
-  const sectorHint = getFallbackSectorHint(t.levelId, t.playerTileX, t.deaths);
+  const sectorHint = getFallbackSectorHint(
+    t.levelId,
+    t.playerTileX,
+    t.deaths,
+    t.lastDeathCause,
+  );
   return [
     `Stage: "${t.levelName}" (${t.levelId}), player at tile (${t.playerTileX}, ${t.playerTileY}), layer=${t.layer}.`,
-    `Stats: ${t.deaths} deaths, ${t.swaps} swaps, ${sec}s elapsed.`,
+    `Stats: ${t.deaths} deaths (last=${t.lastDeathCause ?? 'none'}), ${t.swaps} swaps, ${sec}s elapsed.`,
     `Sector context: ${sectorHint}`,
     'Rewrite this into ONE punchy, non-spoiler tactical hint (max 16 words) mentioning the exact control (E/Shift) if relevant.',
   ].join('\n');
 }
 
-/** Instant deterministic sector hint based on level ID, horizontal position, and death count. */
-export function getFallbackSectorHint(levelId: string, tileX: number, deaths: number): string {
+/** Instant deterministic sector hint based on level ID, horizontal position, death count, and last hazard. */
+export function getFallbackSectorHint(
+  levelId: string,
+  tileX: number,
+  deaths: number,
+  lastDeathCause: DeathCause = 'none',
+): string {
   const rules = SECTOR_HINTS[levelId];
-  if (!rules || rules.length === 0) {
-    return 'Pulse E or Shift to toggle reality layers and inspect nearby bridges or Sentinels.';
-  }
+  const baseHint =
+    !rules || rules.length === 0
+      ? 'Pulse E or Shift to toggle reality layers and inspect nearby bridges or Sentinels.'
+      : (rules.find((rule) => tileX <= rule.maxTileX) ?? rules[rules.length - 1]).hint;
 
-  const matched = rules.find((rule) => tileX <= rule.maxTileX) ?? rules[rules.length - 1];
+  const causeNote =
+    deaths >= 1 && lastDeathCause !== 'none' ? ` · ${CAUSE_TIPS[lastDeathCause]}` : '';
   if (deaths >= 3) {
-    return `[Hint · ${deaths} resets] ${matched.hint}`;
+    return `[Hint · ${deaths} resets] ${baseHint}${causeNote}`;
   }
-  return `[Hint] ${matched.hint}`;
+  return `[Hint] ${baseHint}${causeNote}`;
 }
 
 /**
@@ -182,7 +215,12 @@ export async function fetchAdaptiveHint(
     onStatus?: (status: AiConnectionStatus) => void;
   } = {},
 ): Promise<AdaptiveHintResult> {
-  const fallback = getFallbackSectorHint(telemetry.levelId, telemetry.playerTileX, telemetry.deaths);
+  const fallback = getFallbackSectorHint(
+    telemetry.levelId,
+    telemetry.playerTileX,
+    telemetry.deaths,
+    telemetry.lastDeathCause ?? 'none',
+  );
   if (options.knownStatus === 'offline') {
     options.onStatus?.('offline');
     return { text: fallback, source: 'offline' };

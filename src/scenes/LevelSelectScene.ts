@@ -1,10 +1,12 @@
 import Phaser from 'phaser';
 import { generateGlitchRoom } from '@/ai/glitchRoom';
+import { hasAffordableLockedSkin } from '@/config/cosmetics';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
 import { WORLDS } from '@/levels/worlds';
 import { assist } from '@/systems/AssistMode';
+import { audio } from '@/systems/AudioSynth';
 import { gameState } from '@/systems/GameState';
 import { formatTimeMs } from '@/systems/RunMetrics';
 import { save } from '@/systems/SaveManager';
@@ -33,11 +35,17 @@ export class LevelSelectScene extends Phaser.Scene {
   create(): void {
     this.cards = [];
     this.launchingGlitch = false;
+    audio.duckMusic(false);
+    audio.setMusicLayer('compiled');
+    audio.startMusic('menu');
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const offsetY = (h - GAME.HEIGHT) / 2;
     const theme = resolveTheme('meadow');
-    createBackground(this, theme, GAME.WIDTH);
+    createBackground(this, theme, w);
 
     this.add
-      .text(GAME.WIDTH / 2, 42, 'Choose a Level', {
+      .text(w / 2, 42 + offsetY, 'Choose a Level', {
         fontFamily: GAME.FONT,
         fontSize: '38px',
         fontStyle: 'bold',
@@ -48,16 +56,49 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 80, 'Beat a stage to unlock the next  ·  Press U to unlock all', {
+      .text(w / 2, 80 + offsetY, 'Beat a stage to unlock the next  ·  Press U to unlock all', {
         fontFamily: GAME.FONT,
         fontSize: '14px',
         color: '#e6f0ff',
       })
       .setOrigin(0.5);
 
+    const leaderboardBtn = this.add
+      .text(24, 22, '[L] Leaderboard', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: '#9ff6ff',
+        backgroundColor: '#132238d9',
+        padding: { x: 10, y: 5 },
+      })
+      .setOrigin(0, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.scene.start(SCENES.LEADERBOARD, { from: SCENES.LEVEL_SELECT }));
+
+    leaderboardBtn
+      .on('pointerover', () => leaderboardBtn.setColor('#ffd166'))
+      .on('pointerout', () => leaderboardBtn.setColor('#9ff6ff'));
+
+    const skinBadge = hasAffordableLockedSkin(save.coinBank, save.ownedSkins) ? ' ★NEW' : '';
+    const cosmeticsBtn = this.add
+      .text(158, 22, `[B] Skins (${save.coinBank}c)${skinBadge}`, {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: skinBadge ? '#ffd166' : '#ffe9a8',
+        backgroundColor: '#132238d9',
+        padding: { x: 10, y: 5 },
+      })
+      .setOrigin(0, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => this.scene.start(SCENES.COSMETICS, { from: SCENES.LEVEL_SELECT }));
+
+    cosmeticsBtn
+      .on('pointerover', () => cosmeticsBtn.setColor('#7ef2d0'))
+      .on('pointerout', () => cosmeticsBtn.setColor(skinBadge ? '#ffd166' : '#ffe9a8'));
+
     const assistLabel = () => `Assist: ${assist.isEnabled ? 'ON' : 'OFF'} [T]`;
     const assistBtn = this.add
-      .text(GAME.WIDTH - 24, 22, assistLabel(), {
+      .text(w - 24, 22, assistLabel(), {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: assist.isEnabled ? '#7ef2d0' : '#c9d6e8',
@@ -74,7 +115,7 @@ export class LevelSelectScene extends Phaser.Scene {
     let worldIndex = 0;
     for (const world of WORLDS) {
       this.add
-        .text(GAME.WIDTH / 2, 114 + worldIndex * 260, `${world.name}  ·  Signal & Cipher`, {
+        .text(w / 2, 114 + offsetY + worldIndex * 260, `${world.name}  ·  Signal & Cipher`, {
           fontFamily: GAME.MONO,
           fontSize: '13px',
           color: '#ffe9a8',
@@ -86,14 +127,14 @@ export class LevelSelectScene extends Phaser.Scene {
       const cardH = 132;
       const gapX = 28;
       const gapY = 18;
-      const baseY = 200 + worldIndex * 260;
+      const baseY = 200 + offsetY + worldIndex * 260;
 
       world.levels.forEach((level, localIndex) => {
         const row = Math.floor(localIndex / cols);
         const col = localIndex % cols;
         const rowCount = Math.min(cols, world.levels.length - row * cols);
         const rowWidth = rowCount * cardW + (rowCount - 1) * gapX;
-        const x = GAME.WIDTH / 2 - rowWidth / 2 + cardW / 2 + col * (cardW + gapX);
+        const x = w / 2 - rowWidth / 2 + cardW / 2 + col * (cardW + gapX);
         const y = baseY + row * (cardH + gapY);
         this.createCard(level, x, y, cardW, cardH);
       });
@@ -101,13 +142,13 @@ export class LevelSelectScene extends Phaser.Scene {
     }
 
     const glitchBtnBg = this.add
-      .rectangle(GAME.WIDTH / 2, 462, 340, 36, 0x16243a, 0.94)
+      .rectangle(w / 2, 462 + offsetY, 340, 36, 0x16243a, 0.94)
       .setOrigin(0.5)
       .setInteractive({ useHandCursor: true });
     glitchBtnBg.setStrokeStyle(1.5, 0x38e8ff, 0.75);
 
     const glitchBtnText = this.add
-      .text(GAME.WIDTH / 2, 462, '[G]  Generate Bonus Glitch Room', {
+      .text(w / 2, 462 + offsetY, '[G]  Generate Bonus Glitch Room', {
         fontFamily: GAME.MONO,
         fontSize: '13px',
         color: '#9ff6ff',
@@ -136,9 +177,9 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.add
       .text(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT - 22,
-        '← → ↑ ↓ / A D  select    ENTER  play    G  glitch room    T  assist    U  unlock all    ESC  back',
+        w / 2,
+        h - 22,
+        '←→↑↓ select · ENTER play · B cosmetics · G glitch · L board · T assist · U unlock · ESC back',
         { fontFamily: GAME.MONO, fontSize: '11px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
@@ -150,11 +191,19 @@ export class LevelSelectScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-A', () => this.move(-1));
     this.input.keyboard?.on('keydown-D', () => this.move(1));
     this.input.keyboard?.on('keydown-UP', () => this.move(-3));
+    this.input.keyboard?.on('keydown-W', () => this.move(-3));
     this.input.keyboard?.on('keydown-DOWN', () => this.move(3));
+    this.input.keyboard?.on('keydown-S', () => this.move(3));
     this.input.keyboard?.on('keydown-T', () => {
       const on = assist.toggle();
       assistBtn.setText(assistLabel()).setColor(on ? '#7ef2d0' : '#c9d6e8');
     });
+    this.input.keyboard?.on('keydown-B', () =>
+      this.scene.start(SCENES.COSMETICS, { from: SCENES.LEVEL_SELECT }),
+    );
+    this.input.keyboard?.on('keydown-L', () =>
+      this.scene.start(SCENES.LEADERBOARD, { from: SCENES.LEVEL_SELECT }),
+    );
     this.input.keyboard?.on('keydown-G', launchGlitch);
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
@@ -171,6 +220,16 @@ export class LevelSelectScene extends Phaser.Scene {
         this.select(index);
         this.startSelected();
       }
+    });
+
+    const onResize = (size: Phaser.Structs.Size) => {
+      if (!this.sys.isActive()) return;
+      if (size.width === w && size.height === h) return;
+      this.scene.restart();
+    };
+    this.scale.on('resize', onResize);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
     });
   }
 

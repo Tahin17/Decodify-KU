@@ -11,6 +11,29 @@ export type RealityLayer = 'compiled' | 'source';
 /** Speedrun completion rank. */
 export type MedalRank = 'S' | 'A' | 'B';
 
+/** Gameplay mutators applied to Glitch Rooms. */
+export type GlitchMutator =
+  | 'none'
+  | 'low_gravity'
+  | 'coin_rush'
+  | 'turbo_sentinels'
+  | 'speed_bounty';
+
+/** Tracked hazard/enemy cause for tactical AI hints. */
+export type DeathCause = 'none' | 'pit' | 'spikes' | 'walker' | 'sentinel' | 'spiny';
+
+/** Unified post-stage score breakdown shown on ResultScene. */
+export interface ScoreBreakdown {
+  enemyScore: number;
+  coinBonus: number;
+  perfectCoinsBonus: number;
+  speedBonus: number;
+  noDeathBonus: number;
+  flagBonus: number;
+  mutatorBonus: number;
+  total: number;
+}
+
 /** Live/offline state for the optional AI track. */
 export type AiConnectionStatus = 'checking' | 'live' | 'offline';
 
@@ -56,9 +79,11 @@ export interface LevelDef {
   objects?: SpawnSpec[];
   /** Short line shown when the level starts. */
   hint?: string;
+  /** Optional Glitch Room mutator. */
+  mutator?: GlitchMutator;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'cipher' | 'overclock';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'cipher' | 'overclock' | 'sunset';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -67,6 +92,15 @@ export interface Theme {
   hillNear: number;
   cloud: number;
   accent: number;
+}
+
+/** Time-bonus award tier triggered at the goal flag and mirrored on ResultScene. */
+export interface TimeBonusAward {
+  tier: MedalRank;
+  points: number;
+  elapsedMs: number;
+  targetMs: number;
+  bannerText: string;
 }
 
 /** Payloads for the global event bus. Add your own events here. */
@@ -89,6 +123,8 @@ export interface GameEvents {
   'ai:status': { status: AiConnectionStatus };
   'audio:muted': { muted: boolean };
   'assist:changed': { enabled: boolean };
+  'mutator:changed': { mutator: GlitchMutator; label: string };
+  'timebonus:awarded': TimeBonusAward;
   'timer:tick': { elapsedMs: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
@@ -99,9 +135,14 @@ export interface RunResult {
   outcome: 'complete' | 'gameover';
   levelId: string;
   coins: number;
+  bankedCoins?: number;
   score: number;
   lives: number;
   elapsedMs?: number;
   deaths?: number;
   medal?: MedalRank;
+  timeBonus?: TimeBonusAward;
+  breakdown?: ScoreBreakdown;
+  mutator?: GlitchMutator;
+  perfectCoins?: boolean;
 }

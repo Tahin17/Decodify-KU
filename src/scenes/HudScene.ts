@@ -5,10 +5,11 @@ import { TEX } from '@/core/textures';
 import { getLevel } from '@/levels/worlds';
 import { assist } from '@/systems/AssistMode';
 import { audio } from '@/systems/AudioSynth';
+import { MAX_PLAYER_LIVES } from '@/systems/CoinEconomy';
 import { gameState } from '@/systems/GameState';
-import { formatTimeMs } from '@/systems/RunMetrics';
+import { formatTimeMs, getLiveParMilestone, MUTATOR_LABELS } from '@/systems/RunMetrics';
 import { TouchControls } from '@/ui/TouchControls';
-import type { AiConnectionStatus } from '@/types';
+import type { AiConnectionStatus, GlitchMutator, TimeBonusAward } from '@/types';
 
 /**
  * Heads-up display, running as a parallel scene above the game.
@@ -17,11 +18,18 @@ import type { AiConnectionStatus } from '@/types';
  * the HUD replaceable: delete this file and the game still runs.
  */
 export class HudScene extends Phaser.Scene {
+  private topBar!: Phaser.GameObjects.Rectangle;
+  private titleText!: Phaser.GameObjects.Text;
+  private pauseBtn!: Phaser.GameObjects.Text;
   private coinsText!: Phaser.GameObjects.Text;
   private scoreText!: Phaser.GameObjects.Text;
   private timerText!: Phaser.GameObjects.Text;
   private aiBadge!: Phaser.GameObjects.Text;
   private assistBadge!: Phaser.GameObjects.Text;
+  private parBadge!: Phaser.GameObjects.Text;
+  private mutatorBadge!: Phaser.GameObjects.Text;
+  private timeBonusBorder!: Phaser.GameObjects.Rectangle;
+  private timeBonusText!: Phaser.GameObjects.Text;
   private layerText!: Phaser.GameObjects.Text;
   private livesText!: Phaser.GameObjects.Text;
   private controlsStrip!: Phaser.GameObjects.Text;
@@ -39,9 +47,11 @@ export class HudScene extends Phaser.Scene {
   create(data: { levelId?: string }): void {
     this.levelId = data.levelId ?? gameState.currentLevelId;
     const level = getLevel(this.levelId);
+    const w = this.scale.width;
+    const h = this.scale.height;
 
-    this.add
-      .rectangle(0, 0, GAME.WIDTH, 54, 0x0b1220, 0.5)
+    this.topBar = this.add
+      .rectangle(0, 0, w, 54, 0x0b1220, 0.5)
       .setOrigin(0)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud - 1);
@@ -54,7 +64,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.scoreText = this.add
-      .text(88, 27, '', { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' })
+      .text(80, 27, '', { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' })
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
@@ -67,8 +77,20 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0, 0.5)
       .setDepth(DEPTH.hud);
 
-    this.add
-      .text(GAME.WIDTH / 2, 16, level?.name ?? '', {
+    const initialPar = getLiveParMilestone(this.levelId, gameState.levelElapsedMs);
+    this.parBadge = this.add
+      .text(264, 27, initialPar.label, {
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: initialPar.color,
+        backgroundColor: '#132238cc',
+        padding: { x: 6, y: 3 },
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(DEPTH.hud);
+
+    this.titleText = this.add
+      .text(w / 2, 16, level?.name ?? '', {
         fontFamily: GAME.FONT,
         fontSize: '17px',
         color: '#ffffff',
@@ -78,7 +100,7 @@ export class HudScene extends Phaser.Scene {
       .setShadow(0, 2, '#00000088', 3);
 
     this.assistBadge = this.add
-      .text(GAME.WIDTH / 2, 41, 'ASSIST ON', {
+      .text(w / 2, 41, 'ASSIST ON', {
         fontFamily: GAME.MONO,
         fontSize: '10px',
         color: '#7ef2d0',
@@ -87,8 +109,39 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud)
       .setVisible(assist.isEnabled);
 
+    this.mutatorBadge = this.add
+      .text(w - 14, 62, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '10px',
+        color: '#ffb457',
+        backgroundColor: '#16202ecc',
+        padding: { x: 7, y: 3 },
+      })
+      .setOrigin(1, 0)
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
+
+    this.timeBonusBorder = this.add
+      .rectangle(w / 2, 78, 480, 36, 0x091628, 0.95)
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud + 2)
+      .setStrokeStyle(2, 0xffd166, 0.92)
+      .setAlpha(0);
+
+    this.timeBonusText = this.add
+      .text(w / 2, 78, '', {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        fontStyle: 'bold',
+        color: '#ffd166',
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud + 3)
+      .setAlpha(0);
+
     this.aiBadge = this.add
-      .text(650, 27, 'AI: CHECK', {
+      .text(w - 295, 27, 'AI: CHECK', {
         fontFamily: GAME.MONO,
         fontSize: '11px',
         color: '#b9c9dd',
@@ -99,7 +152,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.layerText = this.add
-      .text(814, 27, 'COMPILED', {
+      .text(w - 150, 27, 'COMPILED', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#ffd166',
@@ -110,12 +163,12 @@ export class HudScene extends Phaser.Scene {
       .setDepth(DEPTH.hud);
 
     this.livesText = this.add
-      .text(GAME.WIDTH - 52, 27, '', { fontFamily: GAME.FONT, fontSize: '19px', color: '#ff8ba5' })
+      .text(w - 52, 27, '', { fontFamily: GAME.FONT, fontSize: '19px', color: '#ff8ba5' })
       .setOrigin(1, 0.5)
       .setDepth(DEPTH.hud);
 
-    this.add
-      .text(GAME.WIDTH - 22, 27, '❚❚', {
+    this.pauseBtn = this.add
+      .text(w - 22, 27, '❚❚', {
         fontFamily: GAME.MONO,
         fontSize: '16px',
         color: '#ffffff',
@@ -127,8 +180,8 @@ export class HudScene extends Phaser.Scene {
 
     this.controlsStrip = this.add
       .text(
-        GAME.WIDTH / 2,
-        GAME.HEIGHT - 16,
+        w / 2,
+        h - 16,
         `E / Shift: Pulse   ·   H: Hint   ·   M: ${audio.isMuted ? 'Unmute' : 'Mute'}   ·   R: Restart   ·   ~: Tune`,
         {
           fontFamily: GAME.MONO,
@@ -141,35 +194,50 @@ export class HudScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
 
+    // Top-center toast right below the 54px HUD bar so terrain & hazards stay unobstructed.
     this.toastBorder = this.add
-      .rectangle(GAME.WIDTH / 2, GAME.HEIGHT - 74, 100, 32, 0x071426, 0.94)
+      .rectangle(w / 2, 78, 180, 28, 0x071426, 0.86)
       .setOrigin(0.5)
-      .setDepth(DEPTH.hud - 1)
-      .setStrokeStyle(1.5, 0x38e8ff, 0.75)
+      .setDepth(DEPTH.hud)
+      .setStrokeStyle(1.2, 0x38e8ff, 0.72)
       .setAlpha(0);
 
     this.toast = this.add
-      .text(GAME.WIDTH / 2, GAME.HEIGHT - 74, '', {
+      .text(w / 2, 78, '', {
         fontFamily: GAME.MONO,
-        fontSize: '13px',
+        fontSize: '12px',
         color: '#9ff6ff',
-        padding: { x: 14, y: 8 },
+        padding: { x: 12, y: 5 },
         align: 'center',
-        wordWrap: { width: 620 },
+        wordWrap: { width: Math.min(540, w - 80) },
       })
       .setOrigin(0.5)
-      .setDepth(DEPTH.hud)
+      .setDepth(DEPTH.hud + 1)
       .setAlpha(0);
+
+    const onResize = (size: Phaser.Structs.Size) => {
+      if (!this.sys.isActive()) return;
+      this.layoutHud(size.width, size.height);
+    };
+    this.scale.on('resize', onResize);
 
     this.refreshStats();
     this.refreshAiBadge(gameState.aiStatus);
+    this.refreshMutator(gameState.activeMutator);
+    this.layoutHud(w, h);
 
     this.unsubscribers.push(
       bus.on('coins:changed', () => this.refreshStats()),
       bus.on('score:changed', () => this.refreshStats()),
       bus.on('lives:changed', () => this.refreshStats()),
+      bus.on('mutator:changed', ({ mutator }) => this.refreshMutator(mutator)),
+      bus.on('timebonus:awarded', (award) => this.showTimeBonusBanner(award)),
       bus.on('timer:tick', ({ elapsedMs }) => {
         if (this.timerText.active) this.timerText.setText(formatTimeMs(elapsedMs));
+        if (this.parBadge.active) {
+          const target = getLiveParMilestone(this.levelId, elapsedMs);
+          this.parBadge.setText(target.label).setColor(target.color);
+        }
       }),
       bus.on('ai:status', ({ status }) => this.refreshAiBadge(status)),
       bus.on('assist:changed', ({ enabled }) => {
@@ -195,6 +263,7 @@ export class HudScene extends Phaser.Scene {
     }
 
     this.events.once('shutdown', () => {
+      this.scale.off('resize', onResize);
       this.toastTimer?.remove(false);
       this.toastTimer = undefined;
       this.unsubscribers.forEach((off) => off());
@@ -204,12 +273,73 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  private layoutHud(w: number, h: number): void {
+    this.topBar.setSize(w, 54);
+    this.titleText.setX(w / 2);
+    this.assistBadge.setX(w / 2);
+
+    if (w < 1100) {
+      this.timerText.setPosition(192, 18);
+      this.parBadge.setPosition(192, 40).setFontSize('10px');
+      this.aiBadge.setX(w - 280);
+      this.layerText.setX(w - 146);
+    } else {
+      this.timerText.setPosition(192, 27);
+      this.parBadge.setPosition(264, 27).setFontSize('11px');
+      this.aiBadge.setX(w - 295);
+      this.layerText.setX(w - 150);
+    }
+
+    this.mutatorBadge.setPosition(w - 14, 62);
+    this.livesText.setX(w - 52);
+    this.pauseBtn.setX(w - 22);
+    this.controlsStrip.setPosition(w / 2, h - 16);
+    this.toast.setX(w / 2);
+    this.toastBorder.setX(w / 2);
+    this.timeBonusText.setX(w / 2);
+    this.timeBonusBorder.setX(w / 2);
+  }
+
   private refreshStats(): void {
     this.coinsText.setText(`${gameState.coins}`);
     this.scoreText.setText(`SCORE ${gameState.score}`);
     const filled = '♥'.repeat(gameState.lives);
-    const empty = '♡'.repeat(Math.max(0, 3 - gameState.lives));
+    const empty = '♡'.repeat(Math.max(0, MAX_PLAYER_LIVES - gameState.lives));
     this.livesText.setText(filled + empty);
+  }
+
+  private showTimeBonusBanner(award: TimeBonusAward): void {
+    this.showToast('');
+    const color =
+      award.tier === 'S' ? '#ffd166' : award.tier === 'A' ? '#38e8ff' : '#dbe7ff';
+    const borderHex =
+      award.tier === 'S' ? 0xffd166 : award.tier === 'A' ? 0x38e8ff : 0xdbe7ff;
+
+    this.timeBonusText.setText(award.bannerText).setColor(color).setY(52).setAlpha(0);
+    this.timeBonusBorder
+      .setSize(Math.max(360, this.timeBonusText.width + 28), 36)
+      .setStrokeStyle(2, borderHex, 0.94)
+      .setY(52)
+      .setAlpha(0);
+
+    this.tweens.killTweensOf(this.timeBonusText);
+    this.tweens.killTweensOf(this.timeBonusBorder);
+    this.tweens.add({
+      targets: [this.timeBonusText, this.timeBonusBorder],
+      y: 78,
+      alpha: 1,
+      duration: 240,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  private refreshMutator(mutator: GlitchMutator): void {
+    if (!this.mutatorBadge.active) return;
+    if (mutator === 'none') {
+      this.mutatorBadge.setVisible(false);
+    } else {
+      this.mutatorBadge.setText(`MUTATOR: ${MUTATOR_LABELS[mutator]}`).setVisible(true);
+    }
   }
 
   private refreshLayer(layer: 'compiled' | 'source', blocked?: boolean): void {

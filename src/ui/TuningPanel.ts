@@ -28,8 +28,8 @@ export class TuningPanel {
   constructor(private scene: Phaser.Scene) {
     const width = 460;
     const height = 410;
-    const x = GAME.WIDTH - width / 2 - 16;
-    const y = height / 2 + 16;
+    const x = scene.scale.width - width / 2 - 16;
+    const y = height / 2 + 64;
 
     const bg = scene.add
       .rectangle(0, 0, width, height, 0x0b1220, 0.9)
