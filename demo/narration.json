@@ -1,0 +1,21 @@
+[
+  "Hi, we are Team Tessaract, and this is Decodify: Signal and Cipher, our entry for the Decode December online preliminary hackathon. It's a 2D platformer built with Phaser 3, TypeScript and Vite, and it's live on Vercel right now.",
+  "On your first visit, the home screen asks for a player name. Names are unique across the global leaderboard, ignoring upper or lower case, and there is no blocking pop-up. Just type and press Enter.",
+  "Pressing Enter twice drops you straight into Level 1. Everything you see and hear is generated in code: the pixel textures, the parallax city, the sound effects and a reactive chiptune soundtrack. There are no external asset files.",
+  "Movement is tuned for feel, with coyote time, a jump buffer and variable jump height. Stomping enemies in a row builds a combo, from one hundred up to eight hundred points, and the question-mark Cipher Blocks pop coins or bonus points.",
+  "Press R at any time to restart the stage with full health. If you fall into a pit or touch spikes, you respawn on the last safe ground, not back at the start.",
+  "For judges, pressing U on Level Select unlocks all five stages. Let's jump to stage 1-3.",
+  "This is our core mechanic: the Decoder Pulse, on E or Shift. It flips reality between Compiled and Source. Bridges appear and disappear, hazards change, and even the music changes its melody with the layer.",
+  "The Polarity Sentinel is deadly in Compiled mode, but in Source mode it becomes a platform you can ride. Logic Nodes count from zero to three of three, and once all are patched they open a sealed laser gate.",
+  "Press H for an adaptive hint about the exact part of the stage you are in. With an AI gateway it is written live by a language model. Without one, a matching hint appears instantly, so play never stalls.",
+  "Stage 1-5, Kernel Panic, is a three-node gauntlet with its own overclocked music. It also brings our three new enemies: the Shellback you can kick and ricochet, the bouncing Hopper, and the SpinyBit, which can only be stomped in Source mode.",
+  "Pressing G builds a bonus Glitch Room. The model proposes a blueprint as JSON. We compile it from verified chunks, check it with validate level, and only then register it. If the AI is offline, a verified fallback room loads instantly instead.",
+  "The tilde key opens a live physics tuning panel. Escape or P pauses the game, which ducks the music, and Q quits back to Level Select.",
+  "Press L for the global leaderboard. It runs on Vercel KV with Upstash Redis, keeps one best run per player per stage, refuses impossible scores, and protects each name with an owner token. If the server is unreachable, it falls back to local storage.",
+  "Now the code. The Polarity Sentinel is a single entity whose behaviour is driven by the current reality layer.",
+  "In the Glitch Room generator, model output is treated as untrusted input. It must pass a type guard and validate level before anything is registered.",
+  "The Kernel AI module builds prompts from real run data, like deaths and swaps, races every call against a two to three second timeout, and falls back to deterministic lines and hints.",
+  "The leaderboard API is a zero-dependency Vercel function. It validates every entry, makes name claims atomic, and returns HTTP 409 when a name is taken.",
+  "And it's all tested. npm run check exits zero, covering identity, secret scan, level validation, type checking, eighty-two unit tests and the production build, plus six Playwright end-to-end flows.",
+  "That's Decodify. One mechanic, the Decoder Pulse, drives the levels, the enemies, the puzzles and even the music. Judges: press U to unlock everything, G for a Glitch Room, and tilde for live tuning. Thanks for watching."
+]
