@@ -101,11 +101,23 @@ async function kvCommand(
   return data.result;
 }
 
+/** Vercel can add the store's variables with a custom prefix (e.g. `MYSTORE_KV_REST_API_URL`). */
+function envBySuffix(suffix: string): string | undefined {
+  const key = Object.keys(process.env).find((k) => k.endsWith(suffix));
+  return key ? process.env[key] : undefined;
+}
+
 export default async function handler(req: ApiRequest, res: ApiResponse): Promise<void> {
   res.setHeader('Cache-Control', 'no-store');
 
-  const kvUrl = process.env.KV_REST_API_URL ?? process.env.UPSTASH_REDIS_REST_URL;
-  const kvToken = process.env.KV_REST_API_TOKEN ?? process.env.UPSTASH_REDIS_REST_TOKEN;
+  const kvUrl =
+    process.env.KV_REST_API_URL ??
+    process.env.UPSTASH_REDIS_REST_URL ??
+    envBySuffix('_KV_REST_API_URL');
+  const kvToken =
+    process.env.KV_REST_API_TOKEN ??
+    process.env.UPSTASH_REDIS_REST_TOKEN ??
+    envBySuffix('_KV_REST_API_TOKEN');
 
   if (!kvUrl || !kvToken) {
     res.status(200).json({ offline: true, entries: [], names: [] });
