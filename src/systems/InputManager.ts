@@ -10,12 +10,14 @@ const LEFT_KEYS = ['ArrowLeft', 'KeyA'];
 const RIGHT_KEYS = ['ArrowRight', 'KeyD'];
 const DOWN_KEYS = ['ArrowDown', 'KeyS'];
 const JUMP_KEYS = ['Space', 'KeyZ', 'KeyW', 'ArrowUp'];
+const PULSE_KEYS = ['KeyE', 'ShiftLeft', 'ShiftRight'];
 
-const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS]);
+const CAPTURED = new Set([...LEFT_KEYS, ...RIGHT_KEYS, ...DOWN_KEYS, ...JUMP_KEYS, ...PULSE_KEYS]);
 
 class InputManager {
   private held = new Set<string>();
   private jumpQueued = false;
+  private pulseQueued = false;
   private touch = { left: false, right: false, jump: false };
 
   constructor() {
@@ -31,6 +33,7 @@ class InputManager {
       if (event.repeat) return;
       this.held.add(event.code);
       if (JUMP_KEYS.includes(event.code)) this.jumpQueued = true;
+      if (PULSE_KEYS.includes(event.code)) this.pulseQueued = true;
     }
   };
 
@@ -43,6 +46,7 @@ class InputManager {
 
   private onBlur = (): void => {
     this.held.clear();
+    this.pulseQueued = false;
     this.touch.left = this.touch.right = this.touch.jump = false;
   };
 
@@ -73,6 +77,13 @@ class InputManager {
     return true;
   }
 
+  /** Returns true once per Decoder Pulse press (`E` or `Shift`). */
+  consumePulse(): boolean {
+    if (!this.pulseQueued) return false;
+    this.pulseQueued = false;
+    return true;
+  }
+
   /** Called by on-screen touch buttons. */
   setTouch(action: 'left' | 'right' | 'jump', down: boolean): void {
     this.touch[action] = down;
@@ -82,6 +93,7 @@ class InputManager {
   /** Drop transient state between levels so a held key does not leak. */
   clearTransient(): void {
     this.jumpQueued = false;
+    this.pulseQueued = false;
   }
 
   destroy(): void {

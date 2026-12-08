@@ -1,8 +1,12 @@
 import { registerEntity } from '@/core/Registry';
 import { Coin } from '@/entities/Coin';
 import { Goal } from '@/entities/Goal';
+import { LaserGate } from '@/entities/LaserGate';
+import { LogicNode } from '@/entities/LogicNode';
 import { MovingPlatform } from '@/entities/MovingPlatform';
 import { Npc } from '@/entities/Npc';
+import { PhaseBridge } from '@/entities/PhaseBridge';
+import { PolaritySentinel } from '@/entities/PolaritySentinel';
 import { Walker } from '@/entities/enemies/Walker';
 
 /**
@@ -47,15 +51,39 @@ registerEntity('npc.keeper', (scene, spec) => {
 
 /* ------------------------------------------------- PARTICIPANT ZONE ___ */
 
-// TODO(workshop): register your NPC here (challenge 1).
-// TODO(workshop): register your enemy here (challenge 2).
-// TODO(workshop): register your collectible here (challenge 6).
-//
-// One line each. The walkthroughs are in docs/CHALLENGES.md.
-//
-// Pattern:
-//   import { MyThing } from '@/entities/MyThing';
-//   registerEntity('my.thing', (scene, spec) => new MyThing(scene, spec.x, spec.y));
+registerEntity('cipher.bridge', (scene, spec) => {
+  return new PhaseBridge(scene, spec.x, spec.y, {
+    w: spec.w !== undefined ? Number(spec.w) : undefined,
+    streamH: spec.streamH !== undefined ? Number(spec.streamH) : undefined,
+    solidIn: spec.solidIn === 'source' ? 'source' : 'compiled',
+  });
+});
+
+registerEntity('enemy.sentinel', (scene, spec) => {
+  return new PolaritySentinel(scene, spec.x, spec.y, {
+    dx: spec.dx !== undefined ? Number(spec.dx) : undefined,
+    dy: spec.dy !== undefined ? Number(spec.dy) : undefined,
+    speed: spec.speed !== undefined ? Number(spec.speed) : undefined,
+    safeIn: spec.safeIn === 'compiled' ? 'compiled' : 'source',
+  });
+});
+
+registerEntity('cipher.node', (scene, spec) => {
+  return new LogicNode(scene, spec.x, spec.y, {
+    channel: typeof spec.channel === 'string' ? spec.channel : undefined,
+    requireLayer:
+      spec.requireLayer === 'compiled' || spec.requireLayer === 'any'
+        ? spec.requireLayer
+        : 'source',
+  });
+});
+
+registerEntity('cipher.gate', (scene, spec) => {
+  return new LaserGate(scene, spec.x, spec.y, {
+    channel: typeof spec.channel === 'string' ? spec.channel : undefined,
+    h: spec.h !== undefined ? Number(spec.h) : undefined,
+  });
+});
 
 /**
  * A second NPC type. Copy this pattern for your own characters.

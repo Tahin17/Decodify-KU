@@ -1,10 +1,13 @@
 import Phaser from 'phaser';
+import { generateGlitchRoom } from '@/ai/glitchRoom';
 import { GAME, SCENES } from '@/config/game';
 import { resolveTheme } from '@/config/theme';
 import { createBackground } from '@/core/background';
-import { WORLDS, type World } from '@/levels/worlds';
-import { save } from '@/systems/SaveManager';
+import { WORLDS } from '@/levels/worlds';
+import { assist } from '@/systems/AssistMode';
 import { gameState } from '@/systems/GameState';
+import { formatTimeMs } from '@/systems/RunMetrics';
+import { save } from '@/systems/SaveManager';
 import type { LevelDef } from '@/types';
 
 interface Card {
@@ -21,19 +24,22 @@ interface Card {
 export class LevelSelectScene extends Phaser.Scene {
   private cards: Card[] = [];
   private selected = 0;
+  private launchingGlitch = false;
 
   constructor() {
     super(SCENES.LEVEL_SELECT);
   }
 
   create(): void {
+    this.cards = [];
+    this.launchingGlitch = false;
     const theme = resolveTheme('meadow');
     createBackground(this, theme, GAME.WIDTH);
 
     this.add
-      .text(GAME.WIDTH / 2, 64, 'Choose a Level', {
+      .text(GAME.WIDTH / 2, 42, 'Choose a Level', {
         fontFamily: GAME.FONT,
-        fontSize: '42px',
+        fontSize: '38px',
         fontStyle: 'bold',
         color: '#ffffff',
         stroke: '#1b2430',
@@ -42,35 +48,98 @@ export class LevelSelectScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     this.add
-      .text(GAME.WIDTH / 2, 106, 'Beat a level to unlock the next one', {
+      .text(GAME.WIDTH / 2, 80, 'Beat a stage to unlock the next  ·  Press U to unlock all', {
         fontFamily: GAME.FONT,
-        fontSize: '16px',
+        fontSize: '14px',
         color: '#e6f0ff',
       })
       .setOrigin(0.5);
 
+    const assistLabel = () => `Assist: ${assist.isEnabled ? 'ON' : 'OFF'} [T]`;
+    const assistBtn = this.add
+      .text(GAME.WIDTH - 24, 22, assistLabel(), {
+        fontFamily: GAME.MONO,
+        fontSize: '12px',
+        color: assist.isEnabled ? '#7ef2d0' : '#c9d6e8',
+        backgroundColor: '#16202ecc',
+        padding: { x: 10, y: 5 },
+      })
+      .setOrigin(1, 0)
+      .setInteractive({ useHandCursor: true })
+      .on('pointerdown', () => {
+        const on = assist.toggle();
+        assistBtn.setText(assistLabel()).setColor(on ? '#7ef2d0' : '#c9d6e8');
+      });
+
     let worldIndex = 0;
     for (const world of WORLDS) {
       this.add
-        .text(GAME.WIDTH / 2, 168 + worldIndex * 210, world.name, {
+        .text(GAME.WIDTH / 2, 114 + worldIndex * 260, `${world.name}  ·  Signal & Cipher`, {
           fontFamily: GAME.MONO,
-          fontSize: '14px',
+          fontSize: '13px',
           color: '#ffe9a8',
         })
         .setOrigin(0.5);
 
+      const cols = 3;
+      const cardW = 230;
+      const cardH = 132;
+      const gapX = 28;
+      const gapY = 18;
+      const baseY = 200 + worldIndex * 260;
+
       world.levels.forEach((level, localIndex) => {
-        this.createCard(world, level, localIndex, 168 + worldIndex * 210 + 108);
+        const row = Math.floor(localIndex / cols);
+        const col = localIndex % cols;
+        const rowCount = Math.min(cols, world.levels.length - row * cols);
+        const rowWidth = rowCount * cardW + (rowCount - 1) * gapX;
+        const x = GAME.WIDTH / 2 - rowWidth / 2 + cardW / 2 + col * (cardW + gapX);
+        const y = baseY + row * (cardH + gapY);
+        this.createCard(level, x, y, cardW, cardH);
       });
       worldIndex += 1;
     }
 
+    const glitchBtnBg = this.add
+      .rectangle(GAME.WIDTH / 2, 462, 340, 36, 0x16243a, 0.94)
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true });
+    glitchBtnBg.setStrokeStyle(1.5, 0x38e8ff, 0.75);
+
+    const glitchBtnText = this.add
+      .text(GAME.WIDTH / 2, 462, '[G]  Generate Bonus Glitch Room', {
+        fontFamily: GAME.MONO,
+        fontSize: '13px',
+        color: '#9ff6ff',
+      })
+      .setOrigin(0.5);
+
+    const launchGlitch = () => {
+      if (this.launchingGlitch) return;
+      this.launchingGlitch = true;
+      glitchBtnText.setText('Compiling Glitch Room...').setColor('#ffd166');
+      void generateGlitchRoom({
+        knownStatus: gameState.aiStatus === 'offline' ? 'offline' : 'checking',
+        timeoutMs: 3000,
+        onStatus: (status) => gameState.setAiStatus(status),
+      }).then((result) => {
+        if (!this.sys.isActive()) return;
+        gameState.startRun(result.level.id);
+        this.scene.start(SCENES.GAME, { levelId: result.level.id });
+      });
+    };
+
+    glitchBtnBg
+      .on('pointerover', () => glitchBtnBg.setFillStyle(0x1e3554, 0.98))
+      .on('pointerout', () => glitchBtnBg.setFillStyle(0x16243a, 0.94))
+      .on('pointerdown', launchGlitch);
+
     this.add
       .text(
         GAME.WIDTH / 2,
-        GAME.HEIGHT - 34,
-        '← →  select        ENTER  play        1-9  quick play        U  unlock all        ESC  back',
-        { fontFamily: GAME.MONO, fontSize: '13px', color: '#dbe7ff' },
+        GAME.HEIGHT - 22,
+        '← → ↑ ↓ / A D  select    ENTER  play    G  glitch room    T  assist    U  unlock all    ESC  back',
+        { fontFamily: GAME.MONO, fontSize: '11px', color: '#dbe7ff' },
       )
       .setOrigin(0.5);
 
@@ -78,6 +147,15 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.input.keyboard?.on('keydown-LEFT', () => this.move(-1));
     this.input.keyboard?.on('keydown-RIGHT', () => this.move(1));
+    this.input.keyboard?.on('keydown-A', () => this.move(-1));
+    this.input.keyboard?.on('keydown-D', () => this.move(1));
+    this.input.keyboard?.on('keydown-UP', () => this.move(-3));
+    this.input.keyboard?.on('keydown-DOWN', () => this.move(3));
+    this.input.keyboard?.on('keydown-T', () => {
+      const on = assist.toggle();
+      assistBtn.setText(assistLabel()).setColor(on ? '#7ef2d0' : '#c9d6e8');
+    });
+    this.input.keyboard?.on('keydown-G', launchGlitch);
     this.input.keyboard?.on('keydown-ENTER', () => this.startSelected());
     this.input.keyboard?.on('keydown-SPACE', () => this.startSelected());
     this.input.keyboard?.on('keydown-U', () => {
@@ -96,55 +174,68 @@ export class LevelSelectScene extends Phaser.Scene {
     });
   }
 
-  private createCard(world: World, level: LevelDef, localIndex: number, y: number): void {
+  private createCard(
+    level: LevelDef,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+  ): void {
     const unlocked = save.isUnlocked(level.id);
-    const width = 230;
-    const height = 168;
-    const gap = 34;
-    const total = world.levels.length * width + (world.levels.length - 1) * gap;
-    const x = GAME.WIDTH / 2 - total / 2 + width / 2 + localIndex * (width + gap);
 
     const frame = this.add.rectangle(0, 0, width, height, 0x16202e, 0.92).setOrigin(0.5);
     frame.setStrokeStyle(2, 0xffffff, 0.2);
 
+    const accentColor =
+      level.theme === 'overclock' ? 0xff6b8b : level.theme === 'cipher' ? 0x38e8ff : 0xffd166;
+    const accentStripe = this.add
+      .rectangle(-width / 2 + 4, 0, 5, height - 16, accentColor, unlocked ? 0.88 : 0.25)
+      .setOrigin(0.5);
+
     const number = this.add
       .text(0, -height / 2 + 8, level.id, {
         fontFamily: GAME.MONO,
-        fontSize: '13px',
+        fontSize: '12px',
         color: '#9fb4cc',
       })
       .setOrigin(0.5, 0);
 
     const name = this.add
-      .text(0, -22, level.name, {
+      .text(0, -18, level.name, {
         fontFamily: GAME.FONT,
-        fontSize: '22px',
+        fontSize: '20px',
         color: unlocked ? '#ffffff' : '#7d8ea6',
         align: 'center',
-        wordWrap: { width: width - 30 },
+        wordWrap: { width: width - 26 },
       })
       .setOrigin(0.5);
 
     const best = save.bestFor(level.id);
+    const medalPart = best?.medal ? `[${best.medal}] ` : '';
+    const timePart = best?.bestTimeMs !== undefined ? ` · ${formatTimeMs(best.bestTimeMs)}` : '';
+    const statsLabel = best
+      ? `${medalPart}${best.coins}c · ${best.score}pts${timePart}`
+      : 'not played yet';
+
     const stats = this.add
-      .text(0, 34, best ? `best  ${best.coins} coins  ·  ${best.score} pts` : 'not played yet', {
+      .text(0, 20, statsLabel, {
         fontFamily: GAME.MONO,
-        fontSize: '12px',
-        color: '#b9c9dd',
+        fontSize: '11px',
+        color: best?.medal === 'S' ? '#ffd166' : '#b9c9dd',
         align: 'center',
       })
       .setOrigin(0.5);
 
     const badge = this.add
-      .text(0, height / 2 - 26, unlocked ? 'PLAY' : 'LOCKED', {
+      .text(0, height / 2 - 20, unlocked ? 'PLAY' : 'LOCKED', {
         fontFamily: GAME.FONT,
-        fontSize: '14px',
+        fontSize: '13px',
         fontStyle: 'bold',
         color: unlocked ? '#7ef2d0' : '#c98a8a',
       })
       .setOrigin(0.5);
 
-    const container = this.add.container(x, y, [frame, number, name, stats, badge]);
+    const container = this.add.container(x, y, [frame, accentStripe, number, name, stats, badge]);
     container.setSize(width, height);
     container.setInteractive({ useHandCursor: true });
 

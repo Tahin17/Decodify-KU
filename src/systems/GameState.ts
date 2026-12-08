@@ -1,4 +1,5 @@
 import { bus } from '@/core/EventBus';
+import type { AiConnectionStatus } from '@/types';
 
 /**
  * Run state that must survive a scene restart: lives, coins, score.
@@ -13,19 +14,49 @@ class GameState {
   score = 0;
   /** Coins collected in the current level (saved as the level best). */
   levelCoins = 0;
+  /** Elapsed active time on the current stage attempt, ms. */
+  levelElapsedMs = 0;
+  /** Deaths sustained during the current stage attempt. */
+  levelDeaths = 0;
+  /** Decoder Pulse toggles performed on the current stage attempt. */
+  levelSwaps = 0;
+  aiStatus: AiConnectionStatus = 'checking';
   currentLevelId = '';
 
   startRun(levelId: string): void {
     this.lives = 3;
     this.coins = 0;
     this.score = 0;
-    this.startLevel(levelId);
+    this.startLevel(levelId, false);
   }
 
-  /** Entering a new level keeps lives/score, resets per-level counters. */
-  startLevel(levelId: string): void {
+  /** Entering a new level keeps lives/score, resets per-level counters unless respawning. */
+  startLevel(levelId: string, preserveAttempt = false): void {
+    const sameLevel = this.currentLevelId === levelId;
     this.currentLevelId = levelId;
     this.levelCoins = 0;
+    if (!preserveAttempt || !sameLevel) {
+      this.levelElapsedMs = 0;
+      this.levelDeaths = 0;
+      this.levelSwaps = 0;
+    }
+  }
+
+  addTime(deltaMs: number): void {
+    this.levelElapsedMs += Math.max(0, deltaMs);
+  }
+
+  recordDeath(): void {
+    this.levelDeaths += 1;
+  }
+
+  recordSwap(): void {
+    this.levelSwaps += 1;
+  }
+
+  setAiStatus(status: AiConnectionStatus): void {
+    this.aiStatus = status;
+    bus.emit('ai:status', { status });
   }
 
   addCoin(): void {
@@ -52,6 +83,9 @@ class GameState {
     this.coins = 0;
     this.score = 0;
     this.levelCoins = 0;
+    this.levelElapsedMs = 0;
+    this.levelDeaths = 0;
+    this.levelSwaps = 0;
     this.currentLevelId = '';
   }
 }

@@ -1,4 +1,6 @@
 import { SAVE_KEY } from '@/config/game';
+import { medalRankValue } from '@/systems/RunMetrics';
+import type { MedalRank } from '@/types';
 
 /** Minimal storage interface so the save system is testable in Node. */
 export interface StorageLike {
@@ -10,6 +12,8 @@ export interface StorageLike {
 export interface BestEntry {
   coins: number;
   score: number;
+  bestTimeMs?: number;
+  medal?: MedalRank;
 }
 
 export interface SaveData {
@@ -117,10 +121,26 @@ export class SaveManager {
 
   recordBest(levelId: string, entry: BestEntry): void {
     const previous = this.data.best[levelId];
-    this.data.best[levelId] = {
+    const next: BestEntry = {
       coins: Math.max(previous?.coins ?? 0, entry.coins),
       score: Math.max(previous?.score ?? 0, entry.score),
     };
+
+    const bestTime =
+      entry.bestTimeMs !== undefined && previous?.bestTimeMs !== undefined
+        ? Math.min(previous.bestTimeMs, entry.bestTimeMs)
+        : (entry.bestTimeMs ?? previous?.bestTimeMs);
+    if (bestTime !== undefined) next.bestTimeMs = bestTime;
+
+    const medal =
+      entry.medal && previous?.medal
+        ? medalRankValue(entry.medal) >= medalRankValue(previous.medal)
+          ? entry.medal
+          : previous.medal
+        : (entry.medal ?? previous?.medal);
+    if (medal !== undefined) next.medal = medal;
+
+    this.data.best[levelId] = next;
     this.persist();
   }
 

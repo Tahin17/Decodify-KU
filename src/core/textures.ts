@@ -26,6 +26,13 @@ export const TEX = {
   tileGrass: 'tile-grass',
   tileDirt: 'tile-dirt',
   tileOneway: 'tile-oneway',
+  phaseBridge: 'phase-bridge',
+  sentinelHazard: 'sentinel-hazard',
+  sentinelSafe: 'sentinel-safe',
+  logicNodeIdle: 'logic-node-idle',
+  logicNodeDone: 'logic-node-done',
+  laserGate: 'laser-gate',
+  sourceGrid: 'source-grid',
 } as const;
 
 /** The hero sheet is 8 frames of 32×32, laid out left to right. */
@@ -427,6 +434,116 @@ function drawHero(ctx: Ctx): void {
   for (let i = 0; i < HERO_FRAME_COUNT; i++) drawFrame(i);
 }
 
+function drawPhaseBridge(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 20);
+  ctx.fillStyle = '#182b3a';
+  ctx.fillRect(0, 2, 32, 16);
+  ctx.fillStyle = '#38e8ff';
+  ctx.fillRect(0, 1, 32, 4);
+  ctx.fillStyle = '#9ff6ff';
+  ctx.fillRect(2, 2, 28, 1);
+  ctx.fillStyle = '#254b66';
+  ctx.fillRect(4, 9, 8, 4);
+  ctx.fillRect(20, 9, 8, 4);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+  ctx.fillRect(0, 17, 32, 3);
+}
+
+function drawSentinelHazard(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 56, 22);
+  ctx.fillStyle = '#4a1020';
+  rounded(ctx, 2, 4, 52, 14, 5);
+  ctx.fill();
+  ctx.strokeStyle = '#ff4d6d';
+  ctx.lineWidth = 2;
+  rounded(ctx, 2, 4, 52, 14, 5);
+  ctx.stroke();
+
+  // top and bottom hazard teeth
+  ctx.fillStyle = '#ff6b8b';
+  for (let x = 8; x <= 44; x += 12) {
+    ctx.beginPath();
+    ctx.moveTo(x, 4);
+    ctx.lineTo(x + 3, 0);
+    ctx.lineTo(x + 6, 4);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // glowing crimson core
+  circle(ctx, 28, 11, 4);
+  ctx.fillStyle = '#ff2a5f';
+  ctx.fill();
+  circle(ctx, 28, 11, 2);
+  ctx.fillStyle = '#ffd6df';
+  ctx.fill();
+}
+
+function drawSentinelSafe(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 56, 22);
+  ctx.fillStyle = '#103b38';
+  rounded(ctx, 2, 3, 52, 16, 5);
+  ctx.fill();
+  ctx.fillStyle = '#4ef2d2';
+  ctx.fillRect(4, 3, 48, 4);
+  ctx.strokeStyle = '#7ef2d0';
+  ctx.lineWidth = 1.5;
+  rounded(ctx, 2, 3, 52, 16, 5);
+  ctx.stroke();
+  ctx.fillStyle = '#b9fff0';
+  [14, 28, 42].forEach((cx) => {
+    circle(ctx, cx, 12, 2.2);
+    ctx.fill();
+  });
+}
+
+function drawLogicNode(ctx: Ctx, done: boolean): void {
+  ctx.clearRect(0, 0, 28, 28);
+  ctx.fillStyle = done ? '#0f382d' : '#261b3a';
+  rounded(ctx, 2, 2, 24, 24, 6);
+  ctx.fill();
+  ctx.strokeStyle = done ? '#5ef2b8' : '#ffd166';
+  ctx.lineWidth = 2;
+  rounded(ctx, 2, 2, 24, 24, 6);
+  ctx.stroke();
+
+  ctx.fillStyle = done ? '#7ef2d0' : '#ffd166';
+  ctx.beginPath();
+  ctx.moveTo(14, 7);
+  ctx.lineTo(21, 14);
+  ctx.lineTo(14, 21);
+  ctx.lineTo(7, 14);
+  ctx.closePath();
+  ctx.fill();
+
+  circle(ctx, 14, 14, 2.5);
+  ctx.fillStyle = done ? '#ffffff' : '#1b1429';
+  ctx.fill();
+}
+
+function drawLaserGate(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 20, 32);
+  ctx.fillStyle = 'rgba(255, 64, 129, 0.35)';
+  ctx.fillRect(2, 0, 16, 32);
+  ctx.fillStyle = '#ff4d7d';
+  ctx.fillRect(6, 0, 8, 32);
+  ctx.fillStyle = '#ffe3ec';
+  ctx.fillRect(9, 0, 2, 32);
+}
+
+function drawSourceGrid(ctx: Ctx): void {
+  ctx.clearRect(0, 0, 32, 32);
+  ctx.strokeStyle = 'rgba(56, 232, 255, 0.22)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(0.5, 0);
+  ctx.lineTo(0.5, 32);
+  ctx.moveTo(0, 0.5);
+  ctx.lineTo(32, 0.5);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(159, 246, 255, 0.28)';
+  ctx.fillRect(0, 0, 2, 2);
+}
+
 /* ------------------------------------------------------------------- entry */
 
 export function createGameTextures(scene: Phaser.Scene): void {
@@ -436,6 +553,13 @@ export function createGameTextures(scene: Phaser.Scene): void {
   makeCanvas(scene, TEX.spike, 32, 32, drawSpike);
   makeCanvas(scene, TEX.spring, 32, 32, drawSpring);
   makeCanvas(scene, TEX.platform, 96, 24, drawPlatform);
+  makeCanvas(scene, TEX.phaseBridge, 32, 20, drawPhaseBridge);
+  makeCanvas(scene, TEX.sentinelHazard, 56, 22, drawSentinelHazard);
+  makeCanvas(scene, TEX.sentinelSafe, 56, 22, drawSentinelSafe);
+  makeCanvas(scene, TEX.logicNodeIdle, 28, 28, (ctx) => drawLogicNode(ctx, false));
+  makeCanvas(scene, TEX.logicNodeDone, 28, 28, (ctx) => drawLogicNode(ctx, true));
+  makeCanvas(scene, TEX.laserGate, 20, 32, drawLaserGate);
+  makeCanvas(scene, TEX.sourceGrid, 32, 32, drawSourceGrid);
   makeCanvas(scene, TEX.coin, 24, 24, drawCoin);
   makeCanvas(scene, TEX.goal, 32, 96, drawGoal);
   makeCanvas(scene, TEX.npc, 32, 32, drawNpc);

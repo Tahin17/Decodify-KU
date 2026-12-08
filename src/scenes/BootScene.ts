@@ -99,28 +99,34 @@ export class TitleScene extends Phaser.Scene {
       .setShadow(0, 6, '#00000055', 12);
 
     this.add
-      .text(centerX, 214, 'a platformer starter kit', {
-        fontFamily: GAME.FONT,
-        fontSize: '20px',
-        color: '#eaf3ff',
+      .text(centerX, 214, 'signal & cipher  ·  shift reality to clear the build', {
+        fontFamily: GAME.MONO,
+        fontSize: '15px',
+        color: '#9ff6ff',
       })
       .setOrigin(0.5);
 
-    const hero = this.add.sprite(centerX, 300, PLAYER_SPEC.texture, 0).setScale(3);
+    const hero = this.add.sprite(centerX, 292, PLAYER_SPEC.texture, 0).setScale(3);
     hero.play('player-run');
     this.tweens.add({
       targets: hero,
-      y: 284,
+      y: 276,
       duration: 420,
       yoyo: true,
       repeat: -1,
       ease: 'Sine.easeInOut',
     });
 
+    const card = this.add
+      .rectangle(centerX, 415, 720, 108, 0x0b1628, 0.84)
+      .setOrigin(0.5);
+    card.setStrokeStyle(2, 0x38e8ff, 0.45);
+
     this.add
       .text(centerX, 392, 'Press ENTER or tap to play', {
         fontFamily: GAME.FONT,
         fontSize: '24px',
+        fontStyle: 'bold',
         color: '#ffd166',
       })
       .setOrigin(0.5)
@@ -129,18 +135,18 @@ export class TitleScene extends Phaser.Scene {
     this.add
       .text(
         centerX,
-        444,
-        'A / D or ← →   move        SPACE   jump        ESC   pause        ~   tuning',
+        438,
+        'A/D Move   ·   SPACE Jump   ·   E/Shift Pulse   ·   H Hint   ·   M Mute   ·   ~ Tune',
         {
           fontFamily: GAME.MONO,
-          fontSize: '13px',
+          fontSize: '12px',
           color: '#dbe7ff',
         },
       )
       .setOrigin(0.5);
 
     this.footer = this.add
-      .text(centerX, GAME.HEIGHT - 28, 'Workshop build 0.1   ·   R resets saved progress', {
+      .text(centerX, GAME.HEIGHT - 24, 'Decodify Hackathon Build   ·   R resets saved progress', {
         fontFamily: GAME.MONO,
         fontSize: '12px',
         color: '#c9d6e8',
@@ -163,7 +169,7 @@ export class TitleScene extends Phaser.Scene {
       this.footer.setText('Press R again to erase saved progress').setColor('#ffb4b4');
       this.time.delayedCall(2500, () => {
         this.resetArmed = false;
-        this.footer.setText('Workshop build 0.1   ·   R resets saved progress').setColor('#c9d6e8');
+        this.footer.setText('Decodify Hackathon Build   ·   R resets saved progress').setColor('#c9d6e8');
       });
       return;
     }

@@ -1,5 +1,6 @@
 import { TEX } from '@/core/textures';
 import { Enemy } from '@/entities/Enemy';
+import { assist } from '@/systems/AssistMode';
 import type { GameScene } from '@/scenes/GameScene';
 
 /**
@@ -15,7 +16,7 @@ export class Walker extends Enemy {
     super(scene, x, y, TEX.walker, 0);
     this.body.setSize(24, 26);
     this.body.setOffset(4, 6);
-    this.speed = 62;
+    this.speed = 62 * assist.hazardSpeedScale;
     this.play('walker-walk');
     scene.groups.enemies.add(this);
   }

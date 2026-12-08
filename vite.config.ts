@@ -18,11 +18,12 @@ export default defineConfig(({ mode }) => {
       open: false,
       proxy: {
         // Optional AI track: lets the browser reach a local OpenAI-compatible
-        // gateway (FreeLLMAPI) without CORS. The base game never calls it.
+        // gateway (FreeLLMAPI) or external HTTPS endpoint without CORS.
         // Set FREELLMAPI_URL in `.env.local` to point at your gateway.
         '/llm': {
-          target: env.FREELLMAPI_URL || 'http://localhost:3001',
+          target: (env.FREELLMAPI_URL || 'http://localhost:3001').replace(/\/+$/, ''),
           changeOrigin: true,
+          secure: true,
           rewrite: (path) => path.replace(/^\/llm/, ''),
         },
       },

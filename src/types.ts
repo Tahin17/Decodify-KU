@@ -5,6 +5,15 @@
  * why the level validator and the unit tests can use it in plain Node.
  */
 
+/** The two reality layers toggled by Decoder Pulse. */
+export type RealityLayer = 'compiled' | 'source';
+
+/** Speedrun completion rank. */
+export type MedalRank = 'S' | 'A' | 'B';
+
+/** Live/offline state for the optional AI track. */
+export type AiConnectionStatus = 'checking' | 'live' | 'offline';
+
 /** The kinds of tile the level loader understands. */
 export type TileKind = 'solid' | 'oneway' | 'spike' | 'spring';
 
@@ -49,7 +58,7 @@ export interface LevelDef {
   hint?: string;
 }
 
-export type ThemeName = 'meadow' | 'cave' | 'dusk';
+export type ThemeName = 'meadow' | 'cave' | 'dusk' | 'cipher' | 'overclock';
 
 /** Theme colours + which tile textures to draw. */
 export interface Theme {
@@ -75,6 +84,12 @@ export interface GameEvents {
   };
   'level:complete': { levelId: string; coins: number; score: number; lives: number };
   'game:over': { levelId: string; coins: number; score: number };
+  'decoder:changed': { layer: RealityLayer; swaps: number; blocked?: boolean };
+  'channel:unlocked': { channel: string };
+  'ai:status': { status: AiConnectionStatus };
+  'audio:muted': { muted: boolean };
+  'assist:changed': { enabled: boolean };
+  'timer:tick': { elapsedMs: number };
   toast: { text: string };
   'tuning:changed': { key: string; value: number };
 }
@@ -86,4 +101,7 @@ export interface RunResult {
   coins: number;
   score: number;
   lives: number;
+  elapsedMs?: number;
+  deaths?: number;
+  medal?: MedalRank;
 }

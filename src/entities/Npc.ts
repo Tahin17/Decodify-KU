@@ -25,6 +25,7 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
   private nextTalkAt = 0;
   private bubble?: Phaser.GameObjects.Text;
   private label: Phaser.GameObjects.Text;
+  private onTalkCallback?: () => void;
 
   constructor(scene: GameScene, x: number, y: number, options: NpcOptions) {
     super(scene, x, y, options.texture ?? TEX.npc);
@@ -65,10 +66,15 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
     this.lineIndex = 0;
   }
 
+  setOnTalk(cb: () => void): void {
+    this.onTalkCallback = cb;
+  }
+
   /** Show the next line. Ignored if the player is still reading. */
   talk(time: number): void {
     if (time < this.nextTalkAt) return;
     this.nextTalkAt = time + 1200;
+    this.onTalkCallback?.();
 
     const line = this.lines[this.lineIndex % this.lines.length];
     this.lineIndex += 1;
@@ -80,13 +86,13 @@ export class Npc extends Phaser.Physics.Arcade.Sprite {
 
     const bubble = this.scene.add
       .text(this.x, this.y - 24, line, {
-        fontFamily: GAME.FONT,
-        fontSize: '12px',
-        color: '#0d1117',
-        backgroundColor: '#f4f8ff',
-        padding: { x: 8, y: 6 },
+        fontFamily: GAME.MONO,
+        fontSize: '11px',
+        color: '#eaf3ff',
+        backgroundColor: '#0b1829ee',
+        padding: { x: 10, y: 7 },
         align: 'center',
-        wordWrap: { width: 200 },
+        wordWrap: { width: 220 },
       })
       .setOrigin(0.5, 1)
       .setDepth(DEPTH.npcs + 1)

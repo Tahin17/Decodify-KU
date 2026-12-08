@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH } from '@/config/game';
 import { TUNING } from '@/config/physics';
+import { assist } from '@/systems/AssistMode';
+import { audio } from '@/systems/AudioSynth';
 import { input } from '@/systems/InputManager';
 import { approach } from '@/utils/math';
 import type { PlayerSpec } from '@/content/player';
@@ -72,8 +74,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     this.body.setMaxVelocity(TUNING.maxRun * 2.2, TUNING.maxFall);
 
     // --- coyote time + jump buffer -------------------------------------
-    this.coyote = onGround ? TUNING.coyoteMs : Math.max(0, this.coyote - delta);
-    if (input.consumeJump()) this.buffer = TUNING.jumpBufferMs;
+    const coyoteLimit = TUNING.coyoteMs + assist.coyoteBonusMs;
+    const bufferLimit = TUNING.jumpBufferMs + assist.bufferBonusMs;
+    this.coyote = onGround ? coyoteLimit : Math.max(0, this.coyote - delta);
+    if (input.consumeJump()) this.buffer = bufferLimit;
     else this.buffer = Math.max(0, this.buffer - delta);
 
     // --- horizontal movement -------------------------------------------
@@ -96,6 +100,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.buffer = 0;
         this.coyote = 0;
         this.jumpCutDone = false;
+        audio.playJump();
       } else if (this.tryAirJump()) {
         this.buffer = 0;
         this.jumpCutDone = false;
