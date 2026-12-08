@@ -162,7 +162,10 @@ await wait(2500);
 await kb.press('KeyQ');
 // 12 Leaderboard
 await seg(12, 'Global leaderboard · Vercel KV / Upstash Redis');
-await toSelect();
+await wait(800);
+if (!(await page.evaluate(() => window.__DECODIFY__?.scene.isActive('LevelSelect')))) {
+  await toSelect().catch(() => undefined);
+}
 await wait(800);
 await kb.press('KeyL');
 
