@@ -1,5 +1,7 @@
 # Decodify — Signal & Cipher
 
+**▶ Play live:** https://decodify-ku.vercel.app/ (global leaderboard via Vercel KV / Upstash Redis)
+
 **Decodify** is a 2D Phaser 3 + TypeScript platformer built for the **Decode December: Online Preliminary Hackathon**. Expanding on the 2-level starter kit, this entry introduces **dual-layer reality shifting (`Decoder Pulse`)**, 3 new handcrafted stages (`1-3` through `1-5`), procedural parallax + WebAudio synth feedback, Assist Mode accessibility, and a 3-part **non-blocking AI Bonus Track** with verified offline fallbacks.
 
 ---
